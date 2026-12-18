@@ -1,0 +1,35 @@
+seed : 42
+path :
+  model_path : data/resnet18_fp32.pt
+  hash_path : data/resnet18_fp32.sha256
+  results_dir : results
+  output_csv : results/ket_qua.csv
+
+layers:
+  0 : fc.weight
+  1 : layer1.0.conv1.weight
+  2 : layer2.0.conv2.weight
+  3 : layer3.0.conv2.weight
+  4 : layer4.0.conv2.weight
+experiment:
+  row_idx : 0
+  n_repeats : 5
+methods:
+  0 : naive_fp16
+  1 : mixed_fp16_fp32
+  2 : naive_fp32
+  3 : pairwise_fp16
+  4 : kahan_fp16
+adversarial:
+  enabled : true
+  length : 1024
+  big_value : 2048
+  small_value : 0.4
+large_scale:
+  layer_name : layer4.1.conv2.weight
+  n_repeats : 5
+  sizes : 
+    0 : 100000
+    1 : 500000
+    2 : 1000000
+    3 : 2000000
