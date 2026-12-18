@@ -8,10 +8,10 @@
 
 | Thành viên | MSSV | Phương án phụ trách |
 | :--- | :--- | :--- |
-| `<Họ tên 1>` | `<MSSV 1>` | `naive_fp16`, `naive_fp32` |
-| `<Họ tên 2>` | `<MSSV 2>` | `mixed_fp16_fp32` |
-| `Vương Nhật Hào` | `24110015` | `pairwise_fp16` |
-| `<Họ tên 4>` | `<MSSV 4>` | `kahan_fp16` |
+| `Nguyễn Đình Bách` | `24110003` | **LowPrecisionSequential:** `naive_fp16`, `naive_bf16` |
+| `Nguyễn Hoàng Anh Tuấn` | `24110070` | **FP32Accumulator (+ đối chứng FP32):** `mixed_fp16_fp32`, `mixed_bf16_fp32`, `mixed_int8_fp32`, `naive_fp32` |
+| `Vương Nhật Hào` | `24110015` | **PairwiseSummation:** `pairwise_fp16`, `pairwise_bf16` |
+| `Nguyễn Hữu Khánh| `24110029` | **KahanSummation:** `kahan_fp16`, `kahan_bf16` |
 
 ## Cây thư mục
 ```text
