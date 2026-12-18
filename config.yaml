@@ -1,35 +1,76 @@
-seed : 42
-path :
-  model_path : data/resnet18_fp32.pt
-  hash_path : data/resnet18_fp32.sha256
-  results_dir : results
-  output_csv : results/ket_qua.csv
+seed: 42
+
+path:
+  model_path: data/resnet18_fp32.pt
+  hash_path: data/resnet18_fp32.sha256
+  results_dir: results
+  output_csv: results/ket_qua.csv
 
 layers:
-  0 : fc.weight
-  1 : layer1.0.conv1.weight
-  2 : layer2.0.conv2.weight
-  3 : layer3.0.conv2.weight
-  4 : layer4.0.conv2.weight
+  - fc.weight
+  - layer1.0.conv1.weight
+  - layer2.0.conv2.weight
+  - layer3.0.conv2.weight
+  - layer4.0.conv2.weight
+
 experiment:
-  row_idx : 0
-  n_repeats : 5
+  row_idx: 0
+  warmup: 1
+  n_repeats: 5
+
+uncertainty:
+  seeds:
+    - 42
+    - 43
+    - 44
+    - 45
+    - 46
+    - 47
+    - 48
+    - 49
+    - 50
+    - 51
+  confidence: 0.95
+  n_bootstrap: 1000
+
 methods:
-  0 : naive_fp16
-  1 : mixed_fp16_fp32
-  2 : naive_fp32
-  3 : pairwise_fp16
-  4 : kahan_fp16
+  - naive_fp16
+  - naive_bf16
+  - mixed_fp16_fp32
+  - mixed_bf16_fp32
+  - mixed_int8_fp32
+  - naive_fp32
+  - pairwise_fp16
+  - pairwise_bf16
+  - kahan_fp16
+  - kahan_bf16
+
+# Khop 1-1 voi report/phan_cong.md (thay <Ho ten i> bang ten that cua nhom)
+owners:
+  naive_fp16: "<Ho ten 1>"
+  naive_bf16: "<Ho ten 1>"
+  mixed_fp16_fp32: "<Ho ten 2>"
+  mixed_bf16_fp32: "<Ho ten 2>"
+  mixed_int8_fp32: "<Ho ten 2>"
+  naive_fp32: "<Ho ten 2>"
+  pairwise_fp16: "Vuong Nhat Hao"
+  pairwise_bf16: "Vuong Nhat Hao"
+  kahan_fp16: "<Ho ten 4>"
+  kahan_bf16: "<Ho ten 4>"
+
 adversarial:
-  enabled : true
-  length : 1024
-  big_value : 2048
-  small_value : 0.4
+  enabled: true
+  length: 1024
+  big_value: 2048.0
+  small_value: 0.4
+  overflow_value: 300.0
+
 large_scale:
-  layer_name : layer4.1.conv2.weight
-  n_repeats : 5
-  sizes : 
-    0 : 100000
-    1 : 500000
-    2 : 1000000
-    3 : 2000000
+  layer_name: layer4.1.conv2.weight
+  warmup: 1
+  n_repeats: 5
+  sizes:
+    - 100000
+    - 500000
+    - 1000000
+    - 2000000

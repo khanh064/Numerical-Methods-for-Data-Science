@@ -1,6 +1,6 @@
 # TODO — Đồ án A5: Độ chính xác của bộ tích luỹ (ResNet-18)
 
-Danh sách công việc bám sát cấu trúc thư mục Mục 4, quy định mã nguồn Mục 5 và danh sách tự kiểm Mục 8 của hướng dẫn đồ án.
+Danh sách công việc bám sát cấu trúc thư mục Mục 4, quy định mã nguồn Mục 5, phân công nhóm (`report/phan_cong.md`) và danh sách tự kiểm Mục 8.
 
 ---
 
@@ -8,83 +8,81 @@ Danh sách công việc bám sát cấu trúc thư mục Mục 4, quy định m�
 - [x] Chọn mô hình cố định: **ResNet-18** (`float32`), làm nguồn cung cấp trọng số thực tế.
 - [x] Viết tập lệnh tải mô hình một lần: `scripts/download_model.py`.
 - [x] Tải trọng số về `data/resnet18_fp32.pt` và tạo mã kiểm tra toàn vẹn `data/resnet18_fp32.sha256`.
-- [x] Kiểm tra cấu trúc `state_dict` (122 tensor, 21 lớp trọng số chính `Conv2d`/`Linear`).
-- [x] Nắm vững bản chất: cộng tuần tự (`naive`), độ chính xác hỗn hợp (`mixed`), cộng theo cặp (`pairwise`), cộng bù (`kahan`), và chuẩn đối chứng (`float64`).
+- [x] Tạo đủ cây thư mục chuẩn: `data/`, `src/`, `scripts/`, `results/`, `tests/`, `report/`.
+- [x] Hoàn thiện `config.yaml` (đường dẫn tương đối, `seed`, 5 lớp thí nghiệm, `large_scale`, `adversarial`, `uncertainty`, 10 phương án FP16/BF16/INT8/FP32 và mục `owners`).
+- [x] Viết `src/data_loader.py` (nạp cục bộ không truy cập mạng, kiểm tra SHA-256, `generate_input`, `load_layer_pairs`, `load_flat_slice`, `generate_adversarial_pair`).
+- [x] Tạo khung hàm và docstring trong `src/accumulators.py` khớp 1–1 với `config.yaml`.
+- [x] Tạo khung `report/phan_cong.md` và `README.md` đủ mục theo Mục 3.4 & Mục 5.6.
 
 ---
 
-## 2. Thiết lập khung thư mục & cấu hình (Làm ngay)
-- [ ] Tạo đủ cây thư mục chuẩn: `data/`, `src/`, `scripts/`, `results/`, `tests/`, `report/`.
-- [ ] Thêm tệp `data/README.md` ghi chú nguồn gốc và giấy phép của ResNet-18 (PyTorch / torchvision).
-- [ ] Tạo `requirements.txt` ghi rõ tên gói và phiên bản cụ thể (`numpy`, `torch`, `torchvision`, `pyyaml`, `matplotlib`, `pytest`).
-- [ ] Tạo `config.yaml` chứa toàn bộ tham số thí nghiệm (không ghi cứng trong mã):
-  - [ ] Đường dẫn tương đối tới `data/resnet18_fp32.pt` và `data/resnet18_fp32.sha256`.
-  - [ ] Hạt giống ngẫu nhiên (`seed`).
-  - [ ] Danh sách ít nhất 4 lớp đại diện có chiều dài cộng dồn $N$ tăng dần (ví dụ: `fc.weight` $N=512$, `layer1.0.conv1.weight` $N=576$, `layer2.0.conv2.weight` $N=1152$, `layer3.0.conv2.weight` $N=2304$, `layer4.0.conv2.weight` $N=4608$).
-  - [ ] Tham số cho thí nghiệm nghịch (ví dụ: mảng xen kẽ $[M, \delta, -M, \delta, \dots]$ và trường hợp tràn số `fp16` $> 65504$).
-- [ ] Viết `report/du_doan.md` (**bắt buộc ghi TRƯỚC khi chạy số liệu, không sửa về sau**).
+## 2. Hoàn thiện chuẩn bị trước khi chạy thí nghiệm
+- [ ] Hoàn thiện `report/du_doan.md` (**bắt buộc chốt TRƯỚC khi chạy ra số liệu và không sửa về sau**):
+  - [x] Đánh giá `naive_fp16` (cận xấu nhất $O(N u)$ và trung bình $O(\sqrt{N} u)$).
+  - [ ] Hoàn thiện đánh giá `pairwise_fp16`, `kahan_fp16`, `mixed_fp16_fp32` / `bf16` / `int8`.
+  - [ ] Ghi dự đoán thứ hạng sai số, độ dốc thời gian log–log ($\approx 1.0$) và kết quả thí nghiệm nghịch.
+- [ ] Điền thông tin thật của nhóm (`<Ho ten>`, `<MSSV>`, `<MaNhom>`) vào `config.yaml`, `report/phan_cong.md`, và `README.md`.
+- [ ] Tạo `data/README.md` ghi rõ nguồn gốc & giấy phép của mô hình ResNet-18 (`torchvision`, BSD-3-Clause).
+- [ ] Cập nhật `requirements.txt` ghi rõ tên gói kèm phiên bản cụ thể (`numpy`, `torch`, `torchvision`, `PyYAML`, `matplotlib`, `pytest`).
+- [ ] Tinh chỉnh `generate_adversarial_pair` trong `src/data_loader.py` (đảm bảo tổng đúng $\neq 0$ để tính được sai số tương đối, và thêm trường hợp tràn biên FP16 $> 65504$).
 
 ---
 
-## 3. Mã nguồn tính toán trong `src/` (Viết hàm `def` gọn gàng, không cần OOP)
-- [ ] `src/data_loader.py`:
-  - [ ] Hàm nạp `state_dict` cục bộ (tuyệt đối không truy cập mạng).
-  - [ ] Hàm kiểm tra mã SHA-256 đối chiếu với `data/resnet18_fp32.sha256`.
-  - [ ] Hàm trích xuất vector trọng số `w` theo tên lớp và trải phẳng `Conv2d`.
-  - [ ] Hàm sinh đầu vào `x` cố định theo `seed` từ `config.yaml`.
-- [ ] `src/accumulators.py`:
-  - [ ] `ref_dot_fp64`: chuẩn đối chứng `float64`.
-  - [ ] `naive_sum_fp16`: nhân và cộng tuần tự ở `fp16`.
-  - [ ] `mixed_sum_fp16_fp32`: nhân ở `fp16`, tích luỹ ở `fp32`.
-  - [ ] `naive_sum_fp32`: nhân và cộng tuần tự ở `fp32`.
-  - [ ] `dot_pairwise_fp16`: cộng theo cặp (`pairwise`) ở `fp16`.
-  - [ ] `kahan_sum_fp16`: cộng bù Kahan ở `fp16`.
-- [ ] `src/metrics.py`:
-  - [ ] Tính sai số tuyệt đối và sai số tương đối so với `float64`.
-  - [ ] Tách 2 nguồn sai số: sai số cắt biên/tràn số vs. sai số làm tròn.
-  - [ ] Đo thời gian chạy (`time.perf_counter`) và bộ nhớ đỉnh (`tracemalloc`).
-  - [ ] Hồi quy tuyến tính trên thang log–log để ước lượng độ dốc thời gian theo $N$.
-  - [ ] Tính khoảng tin cậy (kèm nêu rõ phương pháp và giả định).
-- [ ] `src/plotting.py`:
-  - [ ] Vẽ biểu đồ sai số theo kích thước $N$ (xuất ra `results/*.png`).
-  - [ ] Vẽ biểu đồ log–log thời gian chạy và độ dốc hồi quy (xuất ra `results/*.png`).
-  - [ ] Vẽ biểu đồ so sánh thí nghiệm nghịch (xuất ra `results/*.png`).
+## 3. Mã nguồn `src/`
+- [ ] Hoàn thiện thân hàm trong `src/accumulators.py`:
+  - [ ] **Chuẩn đối chứng & hỗ trợ:** `ref_dot_fp64`, `quantize_symmetric_int8`, `exact_sum_of_products`, `get_accumulator`.
+  - [ ] **LowPrecisionSequential:** `naive_sum_fp16`, `naive_fp16`, `naive_sum_bf16`, `naive_bf16`.
+  - [ ] **FP32Accumulator:** `naive_fp32`, `mixed_fp16_fp32`, `mixed_bf16_fp32`, `mixed_int8_fp32`.
+  - [ ] **PairwiseSummation:** `pairwise_sum_fp16`, `pairwise_fp16`, `pairwise_sum_bf16`, `pairwise_bf16`.
+  - [ ] **KahanSummation:** `kahan_sum_fp16`, `kahan_fp16`, `kahan_sum_bf16`, `kahan_bf16`.
+- [ ] Viết `src/metrics.py`:
+  - [ ] Sai số tuyệt đối và sai số tương đối so với `ref_dot_fp64`.
+  - [ ] Tách nguồn sai số: sai số cắt biên/tràn số vs. sai số làm tròn lượng tử hoá/nhân vs. sai số cộng dồn.
+  - [ ] Đo thời gian chạy (`time.perf_counter`, có warm-up + lặp `n_repeats`) và bộ nhớ đỉnh (`tracemalloc`).
+  - [ ] Đo dung lượng tệp byte thực của trọng số mô hình ở các chế độ lưu trữ (`fp32`, `fp16`, `bf16`, `int8`).
+  - [ ] Hồi quy tuyến tính trên thang log–log để ước lượng độ dốc thời gian & sai số theo $N$ (kèm $R^2$).
+  - [ ] Tính khoảng tin cậy 95% (t-student / bootstrap đa hạt giống, kèm nêu rõ phương pháp và giả định).
+- [ ] Viết `src/plotting.py`:
+  - [ ] Biểu đồ sai số theo kích thước $N$ kèm khoảng tin cậy & tách nguồn sai số (`results/*.png`).
+  - [ ] Biểu đồ log–log thời gian chạy theo $N$ kèm đường hồi quy và độ dốc (`results/*.png`).
+  - [ ] Biểu đồ so sánh thí nghiệm nghịch giữa các phương án (`results/*.png`).
 
 ---
 
 ## 4. Tự động hoá & Kiểm thử
-- [ ] `scripts/run_all.py`:
-  - [ ] Chạy được bằng đúng 1 lệnh: `python scripts/run_all.py --config config.yaml`.
-  - [ ] Tự động sinh lại toàn bộ thư mục `results/` dưới 15 phút trên CPU.
-  - [ ] Xuất `results/ket_qua.csv` có đủ **7 cột bắt buộc**: `phuong_an`, `bai_toan`, `kich_co`, `sai_so`, `thoi_gian_s`, `bo_nho_byte`, `ghi_chu`.
-  - [ ] Đảm bảo cột `ghi_chu` có ghi tên người phụ trách khớp với `report/phan_cong.md`.
-- [ ] `tests/test_accumulators.py` (chạy `pytest -q` không lỗi, dưới 3 phút):
-  - [ ] Test 1 (Tính xác định): hàm sinh dữ liệu với cùng `seed` cho ra cùng mảng đầu vào.
-  - [ ] Test 2 (Đo sai số): kiểm tra hàm tính sai số trên một trường hợp nhỏ tính được bằng tay.
-  - [ ] Test 3 (Tính chất toán học): kiểm tra ví dụ kinh điển `float16` (như cộng 4096 số `1.0`: `naive` kẹt ở `2048.0`, `pairwise` ra `4096.0`) hoặc tính chất của `kahan`/`ref_dot_fp64`.
+- [ ] Viết `scripts/run_all.py`:
+  - [ ] Nhận tham số `--config config.yaml`, không truy cập mạng, chỉ dùng đường dẫn tương đối.
+  - [ ] Chạy đủ 4 phần: theo hàng 5 lớp ResNet-18 (+ đa hạt giống cho CI), `large_scale`, thí nghiệm nghịch, và đo dung lượng tệp byte thực.
+  - [ ] Xuất `results/ket_qua.csv` đủ **7 cột bắt buộc**: `phuong_an`, `bai_toan`, `kich_co`, `sai_so`, `thoi_gian_s`, `bo_nho_byte`, `ghi_chu` (có tên người phụ trách từ `config.yaml`).
+  - [ ] Xuất bảng phụ (`tong_hop_do_doc.csv`, `tach_nguon_sai_so.csv`, `khoang_tin_cay.csv`) và gọi `src/plotting.py` sinh toàn bộ `results/*.png`.
+  - [ ] Kiểm tra thời gian chạy toàn bộ `< 15` phút trên CPU.
+- [ ] Viết `tests/test_accumulators.py` (`pytest -q` không lỗi, `< 3` phút):
+  - [ ] Test 1 (Tính xác định): cùng `seed` cho ra cùng dữ liệu `w, x`.
+  - [ ] Test 2 (Đáp án tính tay): kiểm tra bộ tích luỹ và hàm đo sai số trên mảng nhỏ có đáp án tính tay.
+  - [ ] Test 3 (Tính chất bất biến): ví dụ kinh điển `float16` (cộng 4096 số `1.0`: `naive_fp16` kẹt ở `2048.0`, `pairwise_fp16` và `kahan_fp16` ra `4096.0`), và tính chất lượng tử hoá `int8`.
+  - [ ] Test 4 (Bắt lỗi cố ý — ăn điểm T1 Xuất sắc): chứng minh kiểm thử bắt được sai lệch khi đưa lỗi đo cố ý vào.
 
 ---
 
 ## 5. Báo cáo & Tài liệu (`report/` và `README.md`)
-- [ ] `report/phan_cong.md`: Phân công rõ từng thành viên phụ trách ít nhất 1 phương án tích luỹ.
-- [ ] `README.md` ở thư mục gốc: ghi rõ mã đề tài (A5), thành viên, cách cài, cách chạy, thời gian chạy đo được, phiên bản thư viện, kết quả chính và hạn chế.
-- [ ] Báo cáo chính `report/bao_cao.md` (hoặc `.tex`) và xuất `report/bao_cao.pdf` (**tối đa 12 trang**, giữ đúng 8 mục bắt buộc):
-  - [ ] Mục 1: Bài toán, dữ liệu và sự thật đối chứng (`float64`).
+- [ ] Cập nhật số liệu thực tế (phiên bản thư viện, thời gian chạy, kết quả chính, hạn chế) vào `README.md`.
+- [ ] Viết báo cáo `report/bao_cao.tex` và xuất `report/bao_cao.pdf` (**tối đa 12 trang**, giữ nguyên thứ tự 8 mục bắt buộc):
+  - [ ] Mục 1: Bài toán, dữ liệu và sự thật đối chứng (`float64` & `float32`).
   - [ ] Mục 2: Các phương án số học được so sánh (cơ chế, cài đặt, người phụ trách).
-  - [ ] Mục 3: Độ chính xác: sai số đo được và nguồn gốc (tách nguồn).
-  - [ ] Mục 4: Độ phức tạp và chi phí (bậc lý thuyết $O(N)$ vs. độ dốc đo được).
-  - [ ] Mục 5: Ưu điểm và nhược điểm (bảng đối chiếu kèm số liệu bằng chứng).
-  - [ ] Mục 6: Bảng quyết định (ít nhất 3 dòng từ số liệu) và thí nghiệm nghịch.
-  - [ ] Mục 7: Định lượng bất định (khoảng tin cậy, phương pháp, giả định).
+  - [ ] Mục 3: Độ chính xác: sai số đo được và nguồn gốc (tách nguồn sai số).
+  - [ ] Mục 4: Độ phức tạp và chi phí (bậc lý thuyết $O(N)$ vs. độ dốc đo được & giải thích chênh lệch).
+  - [ ] Mục 5: Ưu điểm và nhược điểm (bảng đối chiếu, mỗi ô có số liệu bằng chứng).
+  - [ ] Mục 6: Bảng quyết định ($\ge 3$ dòng từ số liệu) và thí nghiệm nghịch.
+  - [ ] Mục 7: Định lượng bất định (khoảng tin cậy, phương pháp, giả định, hoàn cảnh mất tin cậy).
   - [ ] Mục 8: Hạn chế, dự đoán sai (đối chiếu `report/du_doan.md`) và điều sẽ làm khác.
-  - [ ] Đảm bảo ba mục 3, 4, 5 chiếm ít nhất một nửa báo cáo.
+  - [ ] Kiểm tra Mục 3 + 4 + 5 chiếm ít nhất nửa số trang; chỉ định rõ đúng 1 bảng hoặc 1 hình là **kết quả chính**.
 
 ---
 
 ## 6. Tự kiểm cuối cùng trước khi nộp
-- [ ] Chạy `python scripts/run_all.py --config config.yaml` 2 lần liên tiếp: `results/ket_qua.csv` giống hệt nhau ở mọi cột trừ `thoi_gian_s` và `bo_nho_byte`.
-- [ ] Chạy `pytest -q` qua sạch toàn bộ test.
-- [ ] Mọi con số xuất hiện trong báo cáo đều tìm thấy được trong `results/`.
+- [ ] Chạy `python scripts/run_all.py --config config.yaml` **2 lần liên tiếp**: `results/ket_qua.csv` giống hệt nhau ở mọi cột trừ `thoi_gian_s` và `bo_nho_byte`.
+- [ ] Chạy `pytest -q` qua sạch toàn bộ kiểm thử trong `< 3` phút.
+- [ ] Mọi con số xuất hiện trong báo cáo đều truy ngược được về `results/`.
 - [ ] Không có đường dẫn tuyệt đối, không truy cập mạng khi chạy `run_all.py`.
-- [ ] Chỉ định rõ đúng 1 bảng hoặc 1 hình là kết quả chính.
-- [ ] Tệp nén nộp bài **< 100 MB** (đã xoá môi trường ảo `.venv`, `__pycache__`, và các tệp thừa).
+- [ ] `report/du_doan.md` không bị chỉnh sửa sau khi đã chạy số liệu.
+- [ ] Đóng gói `MaNhom_A5.zip` **< 100 MB** (không chứa `.venv/`, `__pycache__/`, `.pytest_cache/` và không nộp tệp trọng số lớn nếu vượt giới hạn — nộp kèm `scripts/download_model.py` và `.sha256`).
