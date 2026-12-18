@@ -24,4 +24,16 @@ Do đó bậc sai số tương đối trong trường hợp xấu nhất là $O(
 
 # Cộng theo cặp (pairwise\_fp16)
 
-# cộng Kahan (kahan\_fp16)
+# Cộng Kahan (kahan\_fp16)
+
+# So sánh định dạng FP16, BF16 và INT8
+
+# Dự đoán thứ hạng sai số và tách nguồn sai số
+
+# Dự đoán độ phức tạp thời gian và độ dốc log-log
+
+# Dự đoán dung lượng lưu trữ và bộ nhớ
+
+# Dự đoán thí nghiệm nghịch
+
+# Dự đoán định lượng bất định (khoảng tin cậy đa hạt giống)
