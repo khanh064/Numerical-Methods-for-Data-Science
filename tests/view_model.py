@@ -5,7 +5,7 @@ import torch
 
 MODEL_PATH = Path("data/resnet18_fp32.pt")
 
-def view_structure():
+def view_structure() -> None:
 	state = torch.load(MODEL_PATH, map_location = "cpu", weights_only = True)
 
 	print(type(state))
@@ -14,7 +14,7 @@ def view_structure():
 		if "weight" in name and tensor.ndim >= 2:
 			print(f"{name:30s} | shape={str(tuple(tensor.shape)):18s} | dtype={tensor.dtype}")
 
-def view_weight():
+def view_weight() -> None:
 	state = torch.load(MODEL_PATH, map_location = "cpu", weights_only = True)
 
 	W_fc = state["fc.weight"].numpy().astype(np.float32)
@@ -26,7 +26,7 @@ def view_weight():
 	print("fc:", W_fc.shape, "min/max:", W_fc.min(), W_fc.max())
 	print("conv_flat:", W_conv_flat.shape, "min/max:", W_conv_flat.min(), W_conv_flat.max())
 
-def eval():
+def eval() -> None:
 	model = resnet18(weights = None)
 	state = torch.load(MODEL_PATH, map_location = "cpu", weights_only = True)
 	model.load_state_dict(state)
