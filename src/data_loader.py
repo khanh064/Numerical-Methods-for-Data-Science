@@ -56,3 +56,17 @@ def generate_adversarial_pair(length: int, big_value: float = 2048.0, small_valu
     w = np.tile(pattern, length // 4)
     x = np.ones(length, dtype = np.float32)
     return w, x
+
+if __name__ == "__main__":
+    import yaml
+    path = Path("config.yaml")
+    with open(path, "r", encoding="utf-8") as f:
+        cfg = yaml.safe_load(f)
+    print(cfg)
+
+#     state = load_state_dict("data/resnet18_fp32.pt")
+#     print(type(state))
+#     print(f"tensor: {len(state)}")
+#     for name, tensor in state.items():
+#         if "weight" in name and tensor.ndim >= 2:
+#             print(f"{name}, {str(tuple(tensor.shape))}")
