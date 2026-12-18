@@ -1,7 +1,7 @@
 # Đánh giá bậc sai số
 Ta sẽ đánh giá dựa trên $fl(a + b) = (a + b)(1 + \delta)$ với $|\delta| \leq u = 2^{-11}$
 
-# Cộng tuần tự (naive\_fp16)
+# Cộng tuần tự FP16 (naive\_fp16)
 Cứ sau mỗi phép cộng thứ $k$, toàn bộ tổng tích luỹ hiện tại bị nhân thêm hệ số $(1 + \delta_k)$ với $|\delta_k| \leq u$:
 - Bước 1: $\hat{s}_2 = (x_1 + x_2)(1 + \delta_2)$
 - Bước 2: $\hat{s}_3 = (\hat{s}_2 + x_3)(1 + \delta_3) = x_1(1+\delta_2)(1+\delta_3) + x_2(1+\delta_2)(1+\delta_3) + x_3(1+\delta_3)$
@@ -20,13 +20,23 @@ Do đó bậc sai số tương đối trong trường hợp xấu nhất là $O(
 - Trong trường hợp xấu nhất, mọi $\delta_k$ cùng dấu và đạt cực đại $u$ nên tổng sai số tăng tuyến tính $O(N \cdot u)$.
 - Với dữ liệu ngẫu nhiên hai dấu và chế độ làm tròn đến số gần nhất, các $\delta_k$ có thể xem gần đúng như các biến ngẫu nhiên độc lập có $\mathbb{E}[\delta_k] = 0$ và $\operatorname{Var}(\delta_k) \leq u^2$ (tương tự bước đi ngẫu nhiên). Khi đó phương sai tổng tỉ lệ với $N u^2$, nên độ lệch chuẩn (cỡ sai số điển hình) chỉ tăng theo $\sqrt{\operatorname{Var}} = O(\sqrt{N} \cdot u)$.
 
-# Chế độ hỗn hợp (mixed\_fp16\_fp32)
+# Cộng tuần tự BF16 (naive\_bf16)
 
-# Cộng theo cặp (pairwise\_fp16)
+# Chế độ hỗn hợp FP16–FP32 (mixed\_fp16\_fp32)
 
-# Cộng Kahan (kahan\_fp16)
+# Chế độ hỗn hợp BF16–FP32 (mixed\_bf16\_fp32)
 
-# So sánh định dạng FP16, BF16 và INT8
+# Chế độ hỗn hợp INT8–FP32 (mixed\_int8\_fp32)
+
+# Cộng tuần tự đối chứng FP32 (naive\_fp32)
+
+# Cộng theo cặp FP16 (pairwise\_fp16)
+
+# Cộng theo cặp BF16 (pairwise\_bf16)
+
+# Cộng Kahan FP16 (kahan\_fp16)
+
+# Cộng Kahan BF16 (kahan\_bf16)
 
 # Dự đoán thứ hạng sai số và tách nguồn sai số
 
