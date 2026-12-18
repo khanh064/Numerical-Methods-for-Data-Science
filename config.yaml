@@ -17,6 +17,7 @@ experiment:
   row_idx: 0
   warmup: 1
   n_repeats: 5
+  pairwise_base_size: 1
 
 uncertainty:
   seeds:
@@ -45,18 +46,17 @@ methods:
   - kahan_fp16
   - kahan_bf16
 
-# Khop 1-1 voi report/phan_cong.md (thay <Ho ten i> bang ten that cua nhom)
 owners:
-  naive_fp16: "<Ho ten 1>"
-  naive_bf16: "<Ho ten 1>"
-  mixed_fp16_fp32: "<Ho ten 2>"
-  mixed_bf16_fp32: "<Ho ten 2>"
-  mixed_int8_fp32: "<Ho ten 2>"
-  naive_fp32: "<Ho ten 2>"
+  naive_fp16: "Nguyen Dinh Bach"
+  naive_bf16: "Nguyen Dinh Bach"
+  mixed_fp16_fp32: "Nguyen Hoang Anh Tuan"
+  mixed_bf16_fp32: "Nguyen Hoang Anh Tuan"
+  mixed_int8_fp32: "Nguyen Hoang Anh Tuan"
+  naive_fp32: "Nguyen Hoang Anh Tuan"
   pairwise_fp16: "Vuong Nhat Hao"
   pairwise_bf16: "Vuong Nhat Hao"
-  kahan_fp16: "<Ho ten 4>"
-  kahan_bf16: "<Ho ten 4>"
+  kahan_fp16: "Nguyen Huu Khanh"
+  kahan_bf16: "Nguyen Huu Khanh"
 
 adversarial:
   enabled: true
@@ -70,7 +70,7 @@ large_scale:
   warmup: 1
   n_repeats: 5
   sizes:
-    - 100000
+    - 50000
+    - 200000
     - 500000
     - 1000000
-    - 2000000

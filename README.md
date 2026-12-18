@@ -11,11 +11,11 @@
 | `Nguyễn Đình Bách` | `24110003` | **LowPrecisionSequential:** `naive_fp16`, `naive_bf16` |
 | `Nguyễn Hoàng Anh Tuấn` | `24110070` | **FP32Accumulator (+ đối chứng FP32):** `mixed_fp16_fp32`, `mixed_bf16_fp32`, `mixed_int8_fp32`, `naive_fp32` |
 | `Vương Nhật Hào` | `24110015` | **PairwiseSummation:** `pairwise_fp16`, `pairwise_bf16` |
-| `Nguyễn Hữu Khánh| `24110029` | **KahanSummation:** `kahan_fp16`, `kahan_bf16` |
+| `Nguyễn Hữu Khánh` | `24110029` | **KahanSummation:** `kahan_fp16`, `kahan_bf16` |
 
 ## Cây thư mục
 ```text
-doan-A5-<MaNhom>/
+doan-A5-06/
 ├── README.md                 # cách cài, cách chạy, thời gian chạy, kết quả chính
 ├── requirements.txt          # mọi gói Python kèm phiên bản
 ├── config.yaml               # mọi tham số và hạt giống ngẫu nhiên

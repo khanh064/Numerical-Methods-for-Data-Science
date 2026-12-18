@@ -1,101 +1,81 @@
-"""Các hàm tích luỹ và tính tích vô hướng w · x cho Đề tài A5."""
-
 from typing import Callable
 import numpy as np
+import torch
 
-def ref_dot_fp64(w: np.ndarray, x: np.ndarray) -> float:
+def ref_dot_fp64(w: np.ndarray | torch.Tensor, x: np.ndarray | torch.Tensor) -> float:
     """Tính tích vô hướng chuẩn đối chứng ở float64."""
     pass
 
 
-def quantize_symmetric_int8(arr: np.ndarray) -> tuple[np.ndarray, float]:
-    """Lượng tử hoá đối xứng sang int8 ([-127, 127]), trả về (q_int8, scale)."""
+def quantize_symmetric_int8(arr: np.ndarray | torch.Tensor) -> tuple[torch.Tensor, float]:
+    """Lượng tử hoá đối xứng sang torch.int8 ([-127, 127]), trả về (q_int8, scale)."""
     pass
 
 
-def sum_prods(w: np.ndarray, x: np.ndarray, precision: str) -> float:
-    """Nhân từng phần tử ở độ chính xác thấp rồi cộng ở float64 để tách nguồn sai số."""
+def exact_sum_of_products(
+    w: np.ndarray | torch.Tensor,
+    x: np.ndarray | torch.Tensor,
+    mul_dtype: torch.dtype,
+) -> float:
+    """Nhân từng phần tử ở `mul_dtype` rồi cộng ở float64 để tách nguồn sai số."""
+    pass
+
+def naive_sum(arr: np.ndarray | torch.Tensor, dtype: torch.dtype = torch.float16) -> float:
+    """Cộng tuần tự từ trái sang phải hoàn toàn ở `dtype`."""
     pass
 
 
-def naive_sum_fp16(arr: np.ndarray) -> float:
-    """Cộng tuần tự từ trái sang phải hoàn toàn ở float16."""
+def naive_dot(
+    w: np.ndarray | torch.Tensor,
+    x: np.ndarray | torch.Tensor,
+    dtype: torch.dtype = torch.float16,
+) -> float:
+    """Tích vô hướng w · x: nhân và cộng tuần tự ở cùng `dtype`."""
+    pass
+
+def mixed_dot(
+    w: np.ndarray | torch.Tensor,
+    x: np.ndarray | torch.Tensor,
+    mul_dtype: torch.dtype = torch.float16,
+    acc_dtype: torch.dtype = torch.float32,
+) -> float:
+    """Tích vô hướng hỗn hợp: nhân ở `mul_dtype` (float16/bfloat16/int8), cộng dồn ở `acc_dtype`."""
+    pass
+
+def pairwise_sum(
+    arr: np.ndarray | torch.Tensor,
+    dtype: torch.dtype = torch.float16,
+    base_size: int = 1,
+) -> float:
+    """Cộng theo cặp chia để trị theo cây nhị phân cân bằng ở `dtype`."""
     pass
 
 
-def naive_fp16(w: np.ndarray, x: np.ndarray) -> float:
-    """Tích vô hướng w · x: nhân ở FP16 và cộng tuần tự ở FP16."""
+def pairwise_dot(
+    w: np.ndarray | torch.Tensor,
+    x: np.ndarray | torch.Tensor,
+    dtype: torch.dtype = torch.float16,
+    base_size: int = 1,
+) -> float:
+    """Tích vô hướng w · x: nhân và cộng theo cặp ở `dtype`."""
     pass
 
 
-def naive_sum_bf16(arr: np.ndarray) -> float:
-    """Cộng tuần tự từ trái sang phải hoàn toàn ở bfloat16."""
+def kahan_sum(arr: np.ndarray | torch.Tensor, dtype: torch.dtype = torch.float16) -> float:
+    """Cộng bù trừ Kahan ở `dtype` dùng biến bù sai số c."""
     pass
 
 
-def naive_bf16(w: np.ndarray, x: np.ndarray) -> float:
-    """Tích vô hướng w · x: nhân ở BF16 và cộng tuần tự ở BF16."""
+def kahan_dot(
+    w: np.ndarray | torch.Tensor,
+    x: np.ndarray | torch.Tensor,
+    dtype: torch.dtype = torch.float16,
+) -> float:
+    """Tích vô hướng w · x: nhân và cộng bù Kahan ở `dtype`."""
     pass
 
-def naive_fp32(w: np.ndarray, x: np.ndarray) -> float:
-    """Tích vô hướng đối chứng: nhân và cộng tuần tự ở FP32."""
-    pass
-
-
-def mixed_fp16_fp32(w: np.ndarray, x: np.ndarray) -> float:
-    """Độ chính xác hỗn hợp: nhân ở FP16, cộng dồn ở FP32."""
-    pass
-
-
-def mixed_bf16_fp32(w: np.ndarray, x: np.ndarray) -> float:
-    """Độ chính xác hỗn hợp: nhân ở BF16, cộng dồn ở FP32."""
-    pass
-
-
-def mixed_int8_fp32(w: np.ndarray, x: np.ndarray) -> float:
-    """Độ chính xác hỗn hợp: lượng tử hoá INT8, cộng dồn ở FP32/INT32 rồi giải lượng tử hoá."""
-    pass
-
-
-def pairwise_sum_fp16(arr: np.ndarray, base_size: int = 1) -> float:
-    """Cộng theo cặp chia để trị theo cây nhị phân cân bằng ở float16."""
-    pass
-
-
-def pairwise_fp16(w: np.ndarray, x: np.ndarray, base_size: int = 1) -> float:
-    """Tích vô hướng w · x: nhân ở FP16 và cộng theo cặp ở FP16."""
-    pass
-
-
-def pairwise_sum_bf16(arr: np.ndarray, base_size: int = 1) -> float:
-    """Cộng theo cặp chia để trị theo cây nhị phân cân bằng ở bfloat16."""
-    pass
-
-
-def pairwise_bf16(w: np.ndarray, x: np.ndarray, base_size: int = 1) -> float:
-    """Tích vô hướng w · x: nhân ở BF16 và cộng theo cặp ở BF16."""
-    pass
-
-
-def kahan_sum_fp16(arr: np.ndarray) -> float:
-    """Cộng bù trừ Kahan hoàn toàn ở float16 dùng biến bù c."""
-    pass
-
-
-def kahan_fp16(w: np.ndarray, x: np.ndarray) -> float:
-    """Tích vô hướng w · x: nhân ở FP16 và cộng bù Kahan ở FP16."""
-    pass
-
-
-def kahan_sum_bf16(arr: np.ndarray) -> float:
-    """Cộng bù trừ Kahan hoàn toàn ở bfloat16 dùng biến bù c."""
-    pass
-
-
-def kahan_bf16(w: np.ndarray, x: np.ndarray) -> float:
-    """Tích vô hướng w · x: nhân ở BF16 và cộng bù Kahan ở BF16."""
-    pass
-
-def get_accumulator(method_name: str) -> Callable[[np.ndarray, np.ndarray], float]:
-    """Trả về hàm tích vô hướng tương ứng với `method_name` trong config.yaml."""
+def get_accumulator(
+    method_name: str,
+) -> Callable[[np.ndarray | torch.Tensor, np.ndarray | torch.Tensor], float]:
+    """Ánh xạ `method_name` trong config.yaml sang hàm tích vô hướng tương ứng."""
     pass

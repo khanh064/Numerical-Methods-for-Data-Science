@@ -21,20 +21,20 @@ Danh sách công việc bám sát cấu trúc thư mục Mục 4, quy định m�
   - [x] Đánh giá `naive_fp16` (cận xấu nhất $O(N u)$ và trung bình $O(\sqrt{N} u)$).
   - [ ] Hoàn thiện đánh giá `pairwise_fp16`, `kahan_fp16`, `mixed_fp16_fp32` / `bf16` / `int8`.
   - [ ] Ghi dự đoán thứ hạng sai số, độ dốc thời gian log–log ($\approx 1.0$) và kết quả thí nghiệm nghịch.
-- [ ] Điền thông tin thật của nhóm (`<Ho ten>`, `<MSSV>`, `<MaNhom>`) vào `config.yaml`, `report/phan_cong.md`, và `README.md`.
-- [ ] Tạo `data/README.md` ghi rõ nguồn gốc & giấy phép của mô hình ResNet-18 (`torchvision`, BSD-3-Clause).
-- [ ] Cập nhật `requirements.txt` ghi rõ tên gói kèm phiên bản cụ thể (`numpy`, `torch`, `torchvision`, `PyYAML`, `matplotlib`, `pytest`).
+- [x] Điền thông tin thật của nhóm (`06`, 4 thành viên + MSSV) vào `config.yaml`, `report/phan_cong.md`, và `README.md`.
+- [x] Tạo `data/README.md` ghi rõ nguồn gốc & giấy phép của mô hình ResNet-18 (`torchvision`, BSD-3-Clause).
+- [ ] Cài `matplotlib`, `pytest` vào `.venv` và ghim bản `==` chính xác trong `requirements.txt`.
 - [ ] Tinh chỉnh `generate_adversarial_pair` trong `src/data_loader.py` (đảm bảo tổng đúng $\neq 0$ để tính được sai số tương đối, và thêm trường hợp tràn biên FP16 $> 65504$).
 
 ---
 
 ## 3. Mã nguồn `src/`
-- [ ] Hoàn thiện thân hàm trong `src/accumulators.py`:
+- [ ] Hoàn thiện thân hàm trong `src/accumulators.py` (dùng thống nhất `torch.dtype`):
   - [ ] **Chuẩn đối chứng & hỗ trợ:** `ref_dot_fp64`, `quantize_symmetric_int8`, `exact_sum_of_products`, `get_accumulator`.
-  - [ ] **LowPrecisionSequential:** `naive_sum_fp16`, `naive_fp16`, `naive_sum_bf16`, `naive_bf16`.
-  - [ ] **FP32Accumulator:** `naive_fp32`, `mixed_fp16_fp32`, `mixed_bf16_fp32`, `mixed_int8_fp32`.
-  - [ ] **PairwiseSummation:** `pairwise_sum_fp16`, `pairwise_fp16`, `pairwise_sum_bf16`, `pairwise_bf16`.
-  - [ ] **KahanSummation:** `kahan_sum_fp16`, `kahan_fp16`, `kahan_sum_bf16`, `kahan_bf16`.
+  - [ ] **LowPrecisionSequential:** `naive_sum`, `naive_dot` (`torch.float16`, `torch.bfloat16`, `torch.float32`).
+  - [ ] **FP32Accumulator:** `mixed_dot` (`mul_dtype` $\in$ `float16`/`bfloat16`/`int8`, `acc_dtype=torch.float32`).
+  - [ ] **PairwiseSummation:** `pairwise_sum`, `pairwise_dot` (`torch.float16`, `torch.bfloat16`).
+  - [ ] **KahanSummation:** `kahan_sum`, `kahan_dot` (`torch.float16`, `torch.bfloat16`).
 - [ ] Viết `src/metrics.py`:
   - [ ] Sai số tuyệt đối và sai số tương đối so với `ref_dot_fp64`.
   - [ ] Tách nguồn sai số: sai số cắt biên/tràn số vs. sai số làm tròn lượng tử hoá/nhân vs. sai số cộng dồn.
