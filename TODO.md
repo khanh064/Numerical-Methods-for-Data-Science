@@ -18,8 +18,9 @@ Danh sách công việc bám sát cấu trúc thư mục Mục 4, quy định m�
 
 ## 2. Hoàn thiện chuẩn bị trước khi chạy thí nghiệm
 - [ ] Hoàn thiện `report/du_doan.md` (**bắt buộc chốt TRƯỚC khi chạy ra số liệu và không sửa về sau**):
-  - [x] Đánh giá `naive_fp16` (cận xấu nhất $O(N u)$ và trung bình $O(\sqrt{N} u)$).
-  - [ ] Hoàn thiện đánh giá `pairwise_fp16`, `kahan_fp16`, `mixed_fp16_fp32` / `bf16` / `int8`.
+  - [x] Đánh giá `naive` (cận xấu nhất $O(N u)$ và trung bình $O(\sqrt{N} u)$ cho FP16).
+  - [x] Đánh giá `pairwise` (cận xấu nhất $O(u \log_2 N)$, trung bình $O(u \sqrt{\log_2 N})$, cả FP16 & BF16).
+  - [ ] Hoàn thiện đánh giá `kahan`, `mixed`, `naive` (BF16/FP32).
   - [ ] Ghi dự đoán thứ hạng sai số, độ dốc thời gian log–log ($\approx 1.0$) và kết quả thí nghiệm nghịch.
 - [x] Điền thông tin thật của nhóm (`06`, 4 thành viên + MSSV) vào `config.yaml`, `report/phan_cong.md`, và `README.md`.
 - [x] Tạo `data/README.md` ghi rõ nguồn gốc & giấy phép của mô hình ResNet-18 (`torchvision`, BSD-3-Clause).
@@ -33,9 +34,9 @@ Danh sách công việc bám sát cấu trúc thư mục Mục 4, quy định m�
   - [ ] **Chuẩn đối chứng & hỗ trợ:** `ref_dot_fp64`, `quantize_symmetric_int8`, `exact_sum_of_products`, `get_accumulator`.
   - [ ] **LowPrecisionSequential:** `naive_sum`, `naive_dot` (`torch.float16`, `torch.bfloat16`, `torch.float32`).
   - [ ] **FP32Accumulator:** `mixed_dot` (`mul_dtype` $\in$ `float16`/`bfloat16`/`int8`, `acc_dtype=torch.float32`).
-  - [ ] **PairwiseSummation:** `pairwise_sum`, `pairwise_dot` (`torch.float16`, `torch.bfloat16`).
+  - [x] **PairwiseSummation:** `pairwise_sum`, `pairwise_dot` (`torch.float16`, `torch.bfloat16`).
   - [ ] **KahanSummation:** `kahan_sum`, `kahan_dot` (`torch.float16`, `torch.bfloat16`).
-- [ ] Viết `src/metrics.py`:
+- [ ] Hoàn thiện thân hàm `src/metrics.py` *(đã tạo khung hàm & docstring)*:
   - [ ] Sai số tuyệt đối và sai số tương đối so với `ref_dot_fp64`.
   - [ ] Tách nguồn sai số: sai số cắt biên/tràn số vs. sai số làm tròn lượng tử hoá/nhân vs. sai số cộng dồn.
   - [ ] Đo thời gian chạy (`time.perf_counter`, có warm-up + lặp `n_repeats`) và bộ nhớ đỉnh (`tracemalloc`).

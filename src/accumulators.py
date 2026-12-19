@@ -65,7 +65,7 @@ def pairwise_dot(w: np.ndarray | torch.Tensor, x: np.ndarray | torch.Tensor, dty
     ) -> float:
     """Tích vô hướng w · x: nhân và cộng theo cặp ở `dtype`."""
     wt = torch.as_tensor(w, dtype = dtype).reshape(-1)
-    xt = torch.as_tensor(w, dtype = dtype).reshape(-1)
+    xt = torch.as_tensor(x, dtype = dtype).reshape(-1)
     if wt.numel() != xt.numel():
         raise ValueError(f"pairwise_dot: do dai x va w khong khop")
     return pairwise_sum(wt * xt, dtype = dtype)
