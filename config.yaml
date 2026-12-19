@@ -17,7 +17,6 @@ experiment:
   row_idx: 0
   warmup: 1
   n_repeats: 5
-  pairwise_base_size: 1
 
 uncertainty:
   seeds:
