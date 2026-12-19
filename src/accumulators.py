@@ -42,23 +42,33 @@ def mixed_dot(
     """Tích vô hướng hỗn hợp: nhân ở `mul_dtype` (float16/bfloat16/int8), cộng dồn ở `acc_dtype`."""
     pass
 
-def pairwise_sum(
-    arr: np.ndarray | torch.Tensor,
-    dtype: torch.dtype = torch.float16,
-    base_size: int = 1,
-) -> float:
-    """Cộng theo cặp chia để trị theo cây nhị phân cân bằng ở `dtype`."""
-    pass
+def pairwise_sum(arr: np.ndarray | torch.Tensor, dtype: torch.dtype = torch.float16,
+    ) -> float:
+    """Cộng theo cặp với kiểu `dtype`."""
+    t = torch.as_tensor(arr, dtype=dtype).reshape(-1)
+    if t.numel() == 0:
+        return 0.0
+
+    current = list(t)
+    while len(current) > 1:
+        next_level = []
+        for i in range(0, len(current), 2):
+            if i + 1 < len(current):
+                next_level.append(current[i] + current[i + 1])
+            else:
+                next_level.append(current[i])
+        current = next_level
+    return current[0].item()
 
 
-def pairwise_dot(
-    w: np.ndarray | torch.Tensor,
-    x: np.ndarray | torch.Tensor,
-    dtype: torch.dtype = torch.float16,
-    base_size: int = 1,
-) -> float:
+def pairwise_dot(w: np.ndarray | torch.Tensor, x: np.ndarray | torch.Tensor, dtype: torch.dtype = torch.float16,
+    ) -> float:
     """Tích vô hướng w · x: nhân và cộng theo cặp ở `dtype`."""
-    pass
+    wt = torch.as_tensor(w, dtype = dtype).reshape(-1)
+    xt = torch.as_tensor(w, dtype = dtype).reshape(-1)
+    if wt.numel() != xt.numel():
+        raise ValueError(f"pairwise_dot: do dai x va w khong khop")
+    return pairwise_sum(wt * xt, dtype = dtype)
 
 
 def kahan_sum(arr: np.ndarray | torch.Tensor, dtype: torch.dtype = torch.float16) -> float:
@@ -79,3 +89,6 @@ def get_accumulator(
 ) -> Callable[[np.ndarray | torch.Tensor, np.ndarray | torch.Tensor], float]:
     """Ánh xạ `method_name` trong config.yaml sang hàm tích vô hướng tương ứng."""
     pass
+
+if __name__ == "__main__":
+    ...
