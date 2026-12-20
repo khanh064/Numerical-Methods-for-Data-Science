@@ -130,6 +130,13 @@ $$\operatorname{Var}\!\left(\sum_{k=1}^{h}\delta_{i,k}\right) = \sum_{k=1}^{h}\o
 # Dự đoán thứ hạng sai số và tách nguồn sai số
 
 # Dự đoán độ phức tạp thời gian và độ dốc log-log
+- **Lý thuyết:** Tất cả các phương án cộng (`naive`, `mixed`, `pairwise`, `kahan`) đều có độ phức tạp thời gian là **$O(N)$**, do đó từ $T(N) \approx c \cdot N^p \implies \log T(N) \approx p \log N + \log c$, dự đoán **độ dốc hồi quy log–log $p \approx 1.0$**.
+  - `naive`, `mixed_fp16_fp32`, `mixed_bf16_fp32`: duyệt mảng 1 lượt, 1 phép cộng mỗi phần tử.
+  - `mixed_int8_fp32`: thêm 1 lượt quét tìm $\max(|x|)$ để tính `scale`, vẫn là $O(N)$.
+  - `kahan`: duyệt mảng 1 lượt nhưng mỗi bước có 4 phép cộng/trừ và biến bù $c$.
+  - `pairwise` (khử đệ quy): tổng số phép cộng là $\frac{N}{2} + \frac{N}{4} + \dots + 1 = N - 1$, vẫn là $O(N)$.
+- **Chênh lệch hằng số ẩn $c$:** `kahan` chậm nhất; `pairwise` có thêm chi phí cấp phát bộ nhớ để tạo list `next_level` ở mỗi tầng; `naive` và `mixed` nhanh hơn.
+- **Độ lệch khi đo thực tế:** Độ dốc đo được có thể lệch nhẹ khỏi $1.0$ do tốc độ thông dịch Python, chi phí phụ cố định (khởi tạo tensor, gọi hàm) ở $N$ nhỏ và ảnh hưởng cache RAM ở $N$ lớn.
 
 # Dự đoán dung lượng lưu trữ và bộ nhớ
 - Mốc FP32: `data/resnet18_fp32.pt` $= 46\,836\,299$ byte ($\approx 46.8$ MB), gồm $\approx 11.69\times10^6$ tham số $\times 4$ byte cộng bộ đệm BatchNorm và khoảng $40$ KB phụ phí định dạng `torch.save`.
@@ -140,5 +147,10 @@ $$\operatorname{Var}\!\left(\sum_{k=1}^{h}\delta_{i,k}\right) = \sum_{k=1}^{h}\o
 - Dung lượng tệp tỉ lệ theo số byte mỗi phần tử, **không** đổi theo $N$ hay phương án tích luỹ; phương án tích luỹ chỉ đổi bộ nhớ đỉnh lúc tính. Với `naive`, bộ nhớ đỉnh phụ thêm là $O(N)$ (bản sao $w, x$ và mảng tích ở kiểu thấp) cộng $O(1)$ cho biến tích luỹ, nhỏ hơn dung lượng mô hình nhiều bậc.
 
 # Dự đoán thí nghiệm nghịch
+Dữ liệu mẫu: $w = [2048, 0.4, -2048, 0.4]$ lặp lại 256 lần, $x[i] = 1$ với mọi $i$. Tích vô hướng $<w, x>$ đúng bằng $240.8$.
+
+Lý do chọn bộ dữ liệu này: $2048 = 2^{11}$ nên sai số máy của $FP16$ ở mốc này là $1$, của $BF16$ là $8$ nên các phép cộng thực hiểu ở kiểu $FP16$ và $BF16$ đều sụp đổ.
+## Pairwise
+Tổng ra $0.0$ vì khi cộng hai phần tử kề nhau ở lượt đầu tiên, $2048$ được cộng với $0.4$, vì bước lưới ở mốc $2048$ của $FP16$ và $BF16$ đều lớn hơn hoặc bằng 1 nên xảy ra hiện tượng nuốt số, sai số tương đối là $100%$.
 
 # Dự đoán định lượng bất định (khoảng tin cậy đa hạt giống)

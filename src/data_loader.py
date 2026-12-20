@@ -52,7 +52,7 @@ def generate_adversarial_pair(length: int, big_value: float = 2048.0, small_valu
     """Sinh mang lam thi nghiem nghich"""
     if length % 4 != 0:
         raise ValueError("Nen de length la boi so cua 4!")
-    pattern = np.array([big_value, small_value, -big_value, -small_value], dtype = np.float32)
+    pattern = np.array([big_value, small_value, small_value, -big_value], dtype = np.float32)
     w = np.tile(pattern, length // 4)
     x = np.ones(length, dtype = np.float32)
     return w, x
