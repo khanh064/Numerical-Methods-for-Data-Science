@@ -78,11 +78,36 @@ $$\mathrm{Var}(\hat{s}_N - s_N) \approx \sum_{k=1}^{N} (0.41\,u)^2 \sigma_p^2 k 
 - Thí nghiệm nghịch: $\mathrm{ulp}(2048) = 2^{-12} \approx 2.4\times10^{-4} \ll 0.4$ nên không nuốt số; dự đoán sai số tuyệt đối cỡ $10^{-3}$ đến $10^{-2}$ (do sai số làm tròn lặp lại qua các khối), thấp hơn FP16 và BF16 ít nhất khoảng $10$ lần. Không tràn với `overflow_value` $= 300$.
 
 # Chế độ hỗn hợp (mixed)
+## Quy ước chung cho `mixed` (FP32Accumulator)
+- Cơ chế: ép $w, x$ về kiểu thấp (FP16/BF16) hoặc lượng tử hoá INT8 đối xứng, nhân từng phần tử (tích làm tròn về kiểu thấp; với INT8 là tích số nguyên $q_w q_x$ chính xác), đổi tích sang FP32 (chính xác) rồi **cộng dồn tuần tự trên thanh ghi FP32** ($u_{32} = 2^{-24} \approx 5.96\times10^{-8}$).
+- Tách sai số: $\hat{s} - s = \underbrace{(e - s)}_{\text{lượng tử hoá + nhân}} + \underbrace{(\hat{s} - e)}_{\text{cộng dồn}}$, với $s$ = `ref_dot_fp64`, $e$ = `exact_sum_of_products` (cùng phép nhân nhưng cộng bằng `math.fsum`).
+- Sai số cộng dồn FP32 dùng lại mô hình của mục `naive`: $\varepsilon_{\text{acc}} \approx 0.29\,u_{32}\sqrt{N}$, tức $3.9\times10^{-7}$ ($N=512$) đến $1.2\times10^{-6}$ ($N=4608$) và $1.7\times10^{-5}$ ($N=10^6$).
+- Sai số lượng tử hoá + nhân: mỗi tích $p_i$ chịu 3 lần làm tròn (ép $w_i$, ép $x_i$, làm tròn tích), mỗi lần độ lệch chuẩn tương đối $\approx 0.41u$, nên tích có sai số tương đối độc lập độ lệch chuẩn $\approx 0.41u\sqrt{3} \approx 0.71u$. Cộng $N$ sai số độc lập: độ lệch chuẩn $\approx 0.71u\,\sigma_p\sqrt{N}$, chia cho $|s| \sim \sigma_p\sqrt{N}$ cho $\varepsilon_q \approx 0.71u$, **không đổi theo $N$**.
+- Báo cáo như mục `naive`: sai số tương đối $\varepsilon = |\hat{s} - s|/|s|$, **trung vị trên 10 hạt giống**, cùng 5 lớp ($N = 512, 576, 1152, 2304, 4608$) và dải quy mô lớn.
+- Hệ quả chính: với FP32 accumulator, sai số tổng gần như **toàn bộ là sai số lượng tử hoá đầu vào**; đường sai số theo $N$ gần như phẳng (độ dốc log–log $\approx 0$, khoảng $-0.15$ đến $0.15$), khác với `naive` có độ dốc $\approx 0.5$.
+ 
 ## FP16–FP32
-
+- $u = 2^{-11}$: dự đoán $\varepsilon \approx 0.71u \approx 3.5\times10^{-4}$ (khoảng $1\times10^{-4}$ đến $1\times10^{-3}$) ở mọi $N$ từ 512 đến 4608, trung vị 10 hạt giống.
+- Tỉ lệ cộng dồn / lượng tử hoá $\approx 0.29\,u_{32}\sqrt{N} / (0.71\,u_{16}) \approx 10^{-3}$ ở $N = 4608$: sai số cộng dồn chiếm dưới $1\%$ sai số tổng. Ở $N = 10^6$ vẫn dưới $10\%$.
+- So với `naive_fp16` ở $N = 4608$ ($\approx 9.6\times10^{-3}$): `mixed_fp16_fp32` tốt hơn khoảng $25$ lần (khoảng $10$ đến $60$), khoảng cách tăng theo $\sqrt{N}$. Không nuốt số: 4096 số `1.0` cộng ra đúng `4096.0`.
+- Cắt biên: dữ liệu thường không tràn. Với `overflow_value` $= 300$: $300 \times 300 = 90000 > 65504$ nên tích FP16 thành `inf` ngay ở phép nhân, kết quả `inf` dù thanh ghi là FP32. FP32 accumulator **không** cứu được tràn ở phép nhân.
+- Thí nghiệm nghịch $[2048, 0.4, 0.4, -2048]$ lặp 256 lần, $x = 1$: $2048$ đúng tuyệt đối ở FP16, còn $0.4$ được lưu thành $0.39990234375$ (sai $9.8\times10^{-5}$). Mọi tổng riêng là bội của $2^{-12}$ và nhỏ hơn $4096$ nên FP32 cộng **chính xác**: kết quả $= 512 \times 0.39990234375 = 204.75$, sai số tương đối $\approx 2.4\times10^{-4}$, **100% là sai số lượng tử hoá**, sai số cộng dồn $= 0$.
+ 
 ## BF16–FP32
-
+- $u = 2^{-8}$: dự đoán $\varepsilon \approx 0.71u \approx 2.8\times10^{-3}$ (khoảng $1\times10^{-3}$ đến $6\times10^{-3}$), phẳng theo $N$. Tỉ số BF16 / FP16 $\approx 8$ (khoảng $5$ đến $11$), vì sai số do số bit định trị quyết định ($11$ so với $8$ bit, $2^3 = 8$).
+- Sai số cộng dồn giống FP16–FP32 (cùng thanh ghi FP32), nên phần cộng dồn chỉ chiếm khoảng $10^{-4}$ sai số tổng.
+- Không tràn với `overflow_value` $= 300$ (BF16 có 8 bit mũ như FP32): kết quả hữu hạn, sai số tương đối cỡ $u$.
+- Thí nghiệm nghịch: $0.4$ được lưu thành $0.400390625$; kết quả $= 512 \times 0.400390625 = 205.0$ (cộng FP32 chính xác), sai số tương đối $\approx 9.8\times10^{-4}$, toàn bộ là sai số lượng tử hoá.
+ 
 ## INT8–FP32
+- Công thức: $\text{scale} = \max|a| / 127$, $q = \mathrm{round}(a / \text{scale}) \in [-127, 127]$, zero-point $= 0$. Sai số mỗi phần tử đều trong $\pm\text{scale}/2$, độ lệch chuẩn $\text{scale}/\sqrt{12}$; không cắt biên (scale lấy theo max).
+- Sai số tương đối của một phần tử so với độ lệch chuẩn của mảng: $\dfrac{\text{scale}}{\sqrt{12}\,\sigma} = \dfrac{r}{127\sqrt{12}} \approx \dfrac{r}{440}$, với $r = \max|a| / \operatorname{std}(a)$ là **tỉ số ngoại lai**. Với $x \sim \mathcal{N}(0,1)$: $r_x \approx \sqrt{2\ln N} \approx 3.5$ ($N = 512$) đến $4.1$ ($N = 4608$); với trọng số $w$: $r_w$ dự kiến $5$ đến $10$.
+- Dự đoán $\varepsilon \approx \sqrt{(r_x/440)^2 + (r_w/440)^2} \approx 1.5\times10^{-2}$ (khoảng $3\times10^{-3}$ đến $3\times10^{-2}$; với $r_x = 3.5$, $r_w = 5$ đến $10$ công thức cho $1.4\times10^{-2}$ đến $2.4\times10^{-2}$), **lớn nhất trong ba chế độ mixed**, và tăng nhẹ theo $N$ vì $\max|x|$ tăng (độ dốc log–log $0$ đến $0.2$). Lớp nào có $r_w$ lớn hơn sẽ có sai số lớn hơn.
+- Sai số cộng dồn: tích nguyên $|q_w q_x| \le 16129$; tổng riêng điển hình cỡ vài trăm nhân $\sqrt{N}$, nhỏ hơn $2^{24} \approx 1.67\times10^7$ ở mọi $N$ thử (kể cả $10^6$), mà FP32 biểu diễn chính xác mọi số nguyên dưới $2^{24}$. Dự đoán **sai số cộng dồn $= 0$ đúng tuyệt đối**; sai số chỉ còn lượng tử hoá.
+- Quy mô lớn (`load_flat_slice` tới $10^6$ phần tử một lớp): $\max|w|$ lấy trên cả đoạn nên $r_w$ tăng theo $N$, scale tăng, dự đoán $\varepsilon$ tăng theo $N$ (độ dốc $0.1$ đến $0.3$).
+- Thí nghiệm nghịch $[2048, 0.4, 0.4, -2048]$: $\text{scale}_w = 2048/127 \approx 16.1$, nên $0.4 / 16.1 \approx 0.025$ làm tròn về $q = 0$: **mọi số nhỏ bị xoá ở bước lượng tử hoá**, $\pm 2048$ triệt tiêu đúng, kết quả $= 0$, sai số tương đối $100\%$, toàn bộ là sai số lượng tử hoá (cùng con số $100\%$ với `pairwise` nhưng khác nguồn gốc).
+- Trường hợp làm cộng dồn FP32 mất chính xác ở INT8: khi tổng riêng vượt $2^{24}$, ví dụ $4096$ số dương bằng nhau ($q = 127$, tổng $16129 \times 4096 \approx 6.6\times10^7$); khi đó bước lưới FP32 là $2$ (trong $[2^{24}, 2^{25})$) rồi $4$ (trong $[2^{25}, 2^{26})$), tích lẻ $16129$ bị làm tròn và sai số cộng dồn khác $0$.
+- Thời gian: $O(N)$, độ dốc log–log $\approx 1$; chậm hơn FP16–FP32 một hằng số vì thêm 2 lượt quét tìm $\max|a|$ và chia làm tròn.
 
 # Cộng theo cặp (pairwise)
 Giả sử mảng $x$ có độ dài $N = 2^h$ (với trường hợp tổng quát, số lần gọi đệ quy không quá $h = \lceil \log_2(N) \rceil$).
@@ -154,3 +179,7 @@ Lý do chọn bộ dữ liệu này: $2048 = 2^{11}$ nên nửa bước lưới 
 Tổng ra $0.0$ vì khi cộng hai phần tử kề nhau ở lượt đầu tiên, $2048$ được cộng với $0.4$, vì bước lưới ở mốc $2048$ của $FP16$ và $BF16$ đều lớn hơn hoặc bằng 1 nên xảy ra hiện tượng nuốt số, sai số tương đối là $100\%$.
 
 # Dự đoán định lượng bất định (khoảng tin cậy đa hạt giống)
+- Mỗi hạt giống cho một vector $x$ khác; $w$ cố định. Vì $|s|$ ngẫu nhiên nên sai số tương đối từng hạt giống lệch nhau tới khoảng $3$ lần, phân phối lệch phải.
+- Dự đoán với 10 hạt giống: hệ số biến thiên (độ lệch chuẩn / trung bình) của sai số tương đối khoảng $0.6$ đến $1.0$, nên khoảng tin cậy t-Student 95% có nửa độ rộng $= 2.262 \cdot CV/\sqrt{10} \approx 40\%$ đến $70\%$ giá trị trung bình, cận dưới có thể gần $0$. Bootstrap phân vị (trên trung bình) hẹp hơn khoảng $15\%$ đến $25\%$ (vì dùng phân vị mẫu thay cho $t_{0.975,9} = 2.262$ và không hiệu chỉnh $n-1$), và không bao giờ âm.
+- Khoảng tin cậy của `mixed_fp16_fp32` và `mixed_bf16_fp32` **không chồng nhau** ở mọi $N$ (chênh khoảng 8 lần, trong khi mỗi khoảng chỉ rộng $\pm 70\%$). Ngược lại, ở $N = 4608$ khoảng của `mixed_int8_fp32` ($\approx 1.5\times10^{-2}$) và `naive_fp16` ($\approx 9.6\times10^{-3}$) **chồng nhau**: với 10 hạt giống không kết luận được phương án nào chính xác hơn.
+- Giả định của cả hai phương pháp: 10 hạt giống độc lập, cùng phân phối; t-Student thêm giả định trung bình mẫu xấp xỉ chuẩn (chỉ gần đúng vì sai số lệch phải). Khoảng tin cậy chỉ phản ánh độ biến thiên theo $x$, vì $w$ cố định.
