@@ -1,3 +1,4 @@
+from functools import partial
 from typing import Callable
 import numpy as np
 import torch
@@ -73,7 +74,15 @@ def pairwise_dot(w: np.ndarray | torch.Tensor, x: np.ndarray | torch.Tensor, dty
 
 def kahan_sum(arr: np.ndarray | torch.Tensor, dtype: torch.dtype = torch.float16) -> float:
     """Cộng bù trừ Kahan ở `dtype` dùng biến bù sai số c."""
-    pass
+    values = torch.as_tensor(arr, dtype=dtype, device="cpu").reshape(-1)
+    total = values.new_zeros(())
+    compensation = values.new_zeros(())
+    for value in values:
+        corrected = value - compensation
+        updated = total + corrected
+        compensation = (updated - total) - corrected
+        total = updated
+    return total.item()
 
 
 def kahan_dot(
@@ -82,13 +91,32 @@ def kahan_dot(
     dtype: torch.dtype = torch.float16,
 ) -> float:
     """Tích vô hướng w · x: nhân và cộng bù Kahan ở `dtype`."""
-    pass
+    weights = torch.as_tensor(w, dtype=dtype, device="cpu").reshape(-1)
+    inputs = torch.as_tensor(x, dtype=dtype, device="cpu").reshape(-1)
+    if weights.numel() != inputs.numel():
+        raise ValueError("kahan_dot: w và x phải có cùng số phần tử")
+    return kahan_sum(weights * inputs, dtype=dtype)
+
+
+_ACCUMULATORS = {
+    "naive_fp16": partial(naive_dot, dtype=torch.float16),
+    "naive_bf16": partial(naive_dot, dtype=torch.bfloat16),
+    "naive_fp32": partial(naive_dot, dtype=torch.float32),
+    "mixed_fp16_fp32": partial(mixed_dot, mul_dtype=torch.float16, acc_dtype=torch.float32),
+    "mixed_bf16_fp32": partial(mixed_dot, mul_dtype=torch.bfloat16, acc_dtype=torch.float32),
+    "mixed_int8_fp32": partial(mixed_dot, mul_dtype=torch.int8, acc_dtype=torch.float32),
+    "pairwise_fp16": partial(pairwise_dot, dtype=torch.float16),
+    "pairwise_bf16": partial(pairwise_dot, dtype=torch.bfloat16),
+    "kahan_fp16": partial(kahan_dot, dtype=torch.float16),
+    "kahan_bf16": partial(kahan_dot, dtype=torch.bfloat16),
+}
+
 
 def get_accumulator(
     method_name: str,
 ) -> Callable[[np.ndarray | torch.Tensor, np.ndarray | torch.Tensor], float]:
     """Ánh xạ `method_name` trong config.yaml sang hàm tích vô hướng tương ứng."""
-    pass
-
-if __name__ == "__main__":
-    ...
+    try:
+        return _ACCUMULATORS[method_name]
+    except KeyError:
+        raise ValueError(f"Phương án tích luỹ không hợp lệ: {method_name!r}") from None
