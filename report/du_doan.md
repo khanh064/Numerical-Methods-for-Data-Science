@@ -123,9 +123,47 @@ $$\mathrm{Var}\!\left(\sum_{k=1}^{h}\delta_{i,k}\right) = \sum_{k=1}^{h}\mathrm{
 - Dự kiến sai số thực nghiệm lớn hơn `pairwise_fp16` xấp xỉ $8$ lần trên dữ liệu thường, nhưng tránh được tràn số nếu tích vượt $65{,}504$.
 
 # Cộng Kahan (kahan)
+
+Thuật toán Kahan sử dụng thêm biến bù sai số $c$ để ghi nhận phần sai số làm tròn sau mỗi phép cộng và hiệu chỉnh số hạng tiếp theo.
+```python
+def kahan_sum(values):
+    s = fl(0)
+    c = fl(0)
+    for value in values:
+        y = fl(value - c)
+        t = fl(s + y)
+        c = fl(fl(t - s) - y)
+        s = t
+    return s
+```
+
+**Đại lượng sai số.**
+
+Gọi $p_i$ là tích thứ $i$ sau khi ép kiểu hai đầu vào và nhân ở FP16 hoặc BF16. Với $P=\sum_i p_i$ là tổng chính xác của dãy tích này, $\hat s$ là kết quả Kahan và $u$ là đơn vị làm tròn, cận sai số cộng dồn khi làm tròn gần nhất, không tràn hay hụt số, có dạng
+
+$$|\hat s-P|\leq \bigl(2u+O(Nu^2)\bigr)\sum_i|p_i|.$$
+<p align="center">
+  <sub><a href="https://nhigham.com/wp-content/uploads/2023/10/high93s.pdf#page=9">Higham, <em>The Accuracy of Floating Point Summation</em>, mục 3</a></sub>
+</p>
+
+Với $O(Nu^2) = u \times \gamma_N = u \cdot \frac{Nu}{1 - Nu} = \frac{Nu^2}{1 - Nu}$
+
+$$\bigl(2u+O(Nu^2)\bigr) \approx 2u + \frac{Nu^2}{1 - Nu} \quad (\text{khi } Nu \ll 1)$$
+
+Trong trường hợp xấu nhất bậc sai số tương đối là $O(u + N u^2)$ và trường hợp ngẫu nhiên 2 dấu là $O(u + \sqrt{N} u^2)$
+
 ## FP16
 
+- **Khi $Nu < 1$ ($N < 2048$):** Bổ đề Higham được đảm bảo. Với hệ số sai số xấp xỉ $f(N, u) = 2u + \frac{Nu^2}{1 - Nu}$, giá trị lớn nhất trong miền này xấp xỉ:
+  $$f_{\max} = 2u + \frac{2047 u^2}{1 - 2047 u} \approx 1.0005.$$
+- Trong phép tích vô hướng $\mathbf{w} \cdot \mathbf{x}$, nếu chia khối $N_{\text{block}} < 2048$ hoặc chạy trên dữ liệu ngẫu nhiên hai dấu với bậc sai số $O\bigl(u + \sqrt{N}u^2\bigr)$, sai số cộng dồn giữ ở mức phẳng và bị chặn dưới bởi sai số làm tròn bậc nhất cùng sai số lượng tử hóa đầu vào $O(u)$.
+- Thí nghiệm nghịch: Mẫu $[M, \delta, -M, -\delta]$, chọn $M = 2048$ (tại đây $\text{ulp}(2048) = 2.0$), chọn $\delta = 0.5$ ($\delta < \frac{1}{2}\text{ulp}(M)$). Biến bù $c$ giữ lại trọn vẹn $-0.5$ và triệt tiêu đúng với $-\delta$ ở cuối chu kỳ, giữ $\hat s = 0$ (sai số bằng $0$ trên mọi $N$).
 ## BF16
+
+- **Khi $Nu < 1$ ($N < 256$):** Bổ đề Higham được đảm bảo. Với hệ số sai số xấp xỉ $f(N, u) = 2u + \frac{Nu^2}{1 - Nu}$, giá trị lớn nhất trong miền này xấp xỉ:
+  $$f_{\max} = 2u + \frac{255 u^2}{1 - 255 u} \approx 1.0039.$$
+- Dự kiến sai số thực nghiệm lớn hơn FP16 xấp xỉ $8$ lần trên dữ liệu thường, nhưng tránh được hiện tượng tràn số (`Inf`) khi các tích trung gian vượt ngưỡng $65{,}504$.
+- Thí nghiệm nghịch: Mẫu $[M, \delta, -M, -\delta]$, chọn tham số $M = 256$ (tại đây $\text{ulp}(256) = 2.0$), $\text{ulp}(10^5) = 512$, chọn $\delta = 0.5$ (với $M=256$). Biến bù $c$ bắt trọn phần lẻ bị rơi rớt và khử sạch với $-\delta$, duy trì $\hat s = 0$ ngay cả khi $M$ vượt ngưỡng $65{,}504$ của FP16.
 
 # Dự đoán thứ hạng sai số và tách nguồn sai số
 
