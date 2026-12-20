@@ -26,14 +26,14 @@ $$|\hat{s}_N - s_N| \leq \gamma_{N - 1} \sum_{i = 1}^{N} |x_i| \approx (N - 1) u
 Do đó bậc sai số tương đối trong trường hợp xấu nhất là $O(N \cdot u)$ (với dữ liệu ngẫu nhiên hai dấu như trọng số ResNet-18, các sai số làm tròn triệt tiêu một phần nên sai số thực nghiệm trung bình dự kiến tăng chậm hơn, ở mức $O(\sqrt{N} \cdot u)$), cụ thể:
 - Xấp xỉ bậc nhất: $\prod_{k=2}^{N}(1 + \delta_k) - 1 \approx \sum_{k=2}^{N} \delta_k$.
 - Trong trường hợp xấu nhất, mọi $\delta_k$ cùng dấu và đạt cực đại $u$ nên tổng sai số tăng tuyến tính $O(N \cdot u)$.
-- Với dữ liệu ngẫu nhiên hai dấu và chế độ làm tròn đến số gần nhất, các $\delta_k$ có thể xem gần đúng như các biến ngẫu nhiên độc lập có $\mathbb{E}[\delta_k] = 0$ và $\operatorname{Var}(\delta_k) \leq u^2$ (tương tự bước đi ngẫu nhiên). Khi đó phương sai tổng tỉ lệ với $N u^2$, nên độ lệch chuẩn (cỡ sai số điển hình) chỉ tăng theo $\sqrt{\operatorname{Var}} = O(\sqrt{N} \cdot u)$.
+- Với dữ liệu ngẫu nhiên hai dấu và chế độ làm tròn đến số gần nhất, các $\delta_k$ có thể xem gần đúng như các biến ngẫu nhiên độc lập có $\mathbb{E}[\delta_k] = 0$ và $\mathrm{Var}(\delta_k) \leq u^2$ (tương tự bước đi ngẫu nhiên). Khi đó phương sai tổng tỉ lệ với $N u^2$, nên độ lệch chuẩn (cỡ sai số điển hình) chỉ tăng theo $\sqrt{\mathrm{Var}} = O(\sqrt{N} \cdot u)$.
 
 Với dữ liệu ngẫu nhiên, ta giả sử sai số tuân theo phân phối chuẩn $\delta_i \sim \mathcal{N}(0, \sigma^2)$ (với $\sigma \leq u$).
 ## Quy ước và mô hình kỳ vọng cho `naive` (FP16, BF16, FP32)
 - $s = \sum_i w_i x_i$ tính ở float64 (`ref_dot_fp64`); $\hat{s}$ là kết quả của `naive_dot`. Sai số tương đối $\varepsilon = |\hat{s} - s| / |s|$, báo cáo bằng **trung vị trên 10 hạt giống** (vì $|s|$ ngẫu nhiên, từng hạt giống có thể lệch hệ số $\approx 3$ khi $|s|$ tình cờ nhỏ).
 - $x \sim \mathcal{N}(0,1)$ (theo `generate_input`), nên các tích $p_i = w_i x_i$ có dấu ngẫu nhiên, tổng riêng $s_k$ là một bước đi ngẫu nhiên: $|s_k| \sim \sigma_p \sqrt{k}$ và $|s| \sim \sigma_p \sqrt{N}$, với $\sigma_p$ là độ lệch chuẩn của $p_i$.
 - Làm tròn gần nhất khi cộng vào $s_k$ cho sai số tuyệt đối xấp xỉ đều trong $\pm\tfrac12\mathrm{ulp}(s_k)$, độ lệch chuẩn $\approx \mathrm{ulp}(s_k)/\sqrt{12}$. Vì $\mathrm{ulp}(s)/|s| \in (u, 2u]$ (trung bình $\approx 1.4u$), độ lệch chuẩn mỗi bước $\approx 0.41\,u\,|s_k|$. Cộng phương sai các bước:
-$$\operatorname{Var}(\hat{s}_N - s_N) \approx \sum_{k=1}^{N} (0.41\,u)^2 \sigma_p^2 k \approx 0.084\,u^2 \sigma_p^2 N^2 \;\Rightarrow\; \text{độ lệch chuẩn} \approx 0.29\,u\,\sigma_p N$$
+$$\mathrm{Var}(\hat{s}_N - s_N) \approx \sum_{k=1}^{N} (0.41\,u)^2 \sigma_p^2 k \approx 0.084\,u^2 \sigma_p^2 N^2 \;\Rightarrow\; \text{độ lệch chuẩn} \approx 0.29\,u\,\sigma_p N$$
 - Hệ quả (khi chưa có nuốt số):
   - sai số **tuyệt đối** tăng theo $N$ (cùng $\sigma_p$), không phải theo $\sqrt{N}$;
   - sai số **tương đối theo $|s|$**: $\varepsilon \approx c\,u\sqrt{N}$ với $c \approx 0.29$ (khoảng chấp nhận $0.15 \le c \le 0.6$), tức độ dốc log–log của $\varepsilon$ theo $N$ là $\approx 0.5$ (khoảng $0.35$–$0.65$);
@@ -103,14 +103,14 @@ Do đó trong trường hợp xấu nhất, bậc sai số tương đối là $O
 
 Với dữ liệu ngẫu nhiên hai dấu, sai số thực nghiệm kỳ vọng tăng rất chậm ở mức $O(u \sqrt{\log_2(N)})$, cụ thể:
 - Xấp xỉ bậc nhất dọc theo đường đi từ lá lên gốc của mỗi phần tử $x_i$: $\prod_{k=1}^{h}(1 + \delta_{i,k}) - 1 \approx \sum_{k=1}^{h} \delta_{i,k}$, trong đó $h = \lceil \log_2(N) \rceil$.
-- Giả sử các $\delta_{i,k}$ gần như độc lập với $\mathbb{E}[\delta_{i,k}] = 0$ và $\operatorname{Var}(\delta_{i,k}) = \mathbb{E}[\delta_{i,k}^2] \leq u^2$. Khi khai triển phương sai của tổng (tương tự hằng đẳng thức $(a+b)^2 = a^2 + b^2 + 2ab$):
+- Giả sử các $\delta_{i,k}$ gần như độc lập với $\mathbb{E}[\delta_{i,k}] = 0$ và $\mathrm{Var}(\delta_{i,k}) = \mathbb{E}[\delta_{i,k}^2] \leq u^2$. Khi khai triển phương sai của tổng (tương tự hằng đẳng thức $(a+b)^2 = a^2 + b^2 + 2ab$):
 
-$$\operatorname{Var}\!\left(\sum_{k=1}^{h}\delta_{i,k}\right) = \mathbb{E}\!\left[\left(\sum_{k=1}^{h}\delta_{i,k}\right)^2\right] = \sum_{k=1}^{h}\mathbb{E}[\delta_{i,k}^2] + 2\sum_{1 \leq k < j \leq h}\mathbb{E}[\delta_{i,k}\,\delta_{i,j}]$$
+$$\mathrm{Var}\!\left(\sum_{k=1}^{h}\delta_{i,k}\right) = \mathbb{E}\!\left[\left(\sum_{k=1}^{h}\delta_{i,k}\right)^2\right] = \sum_{k=1}^{h}\mathbb{E}[\delta_{i,k}^2] + 2\sum_{1 \leq k < j \leq h}\mathbb{E}[\delta_{i,k}\,\delta_{i,j}]$$
 
 - Do tính độc lập nên mọi số hạng chéo $\mathbb{E}[\delta_{i,k}\,\delta_{i,j}] = \mathbb{E}[\delta_{i,k}]\,\mathbb{E}[\delta_{i,j}] = 0$ ($k \neq j$), suy ra:
 
-$$\operatorname{Var}\!\left(\sum_{k=1}^{h}\delta_{i,k}\right) = \sum_{k=1}^{h}\operatorname{Var}(\delta_{i,k}) \leq h u^2 = \lceil \log_2(N) \rceil u^2$$
-- Suy ra độ lệch chuẩn là $\sqrt{\operatorname{Var}} \leq u \sqrt{\lceil \log_2(N) \rceil} = O(u \sqrt{\log_2(N)})$. *(Lưu ý: các phần tử cùng nhánh vẫn dùng chung các $\delta$ gần gốc nên trên thực nghiệm đường sai số cộng dồn thường gần như phẳng theo $N$.)*
+$$\mathrm{Var}\!\left(\sum_{k=1}^{h}\delta_{i,k}\right) = \sum_{k=1}^{h}\mathrm{Var}(\delta_{i,k}) \leq h u^2 = \lceil \log_2(N) \rceil u^2$$
+- Suy ra độ lệch chuẩn là $\sqrt{\mathrm{Var}} \leq u \sqrt{\lceil \log_2(N) \rceil} = O(u \sqrt{\log_2(N)})$. *(Lưu ý: các phần tử cùng nhánh vẫn dùng chung các $\delta$ gần gốc nên trên thực nghiệm đường sai số cộng dồn thường gần như phẳng theo $N$.)*
 
 ## FP16
 - $u = 2^{-11} \approx 4.88 \times 10^{-4}$.
