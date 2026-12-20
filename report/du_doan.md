@@ -139,7 +139,7 @@ def kahan_sum(values):
 
 **Đại lượng sai số.**
 
-Gọi $p_i$ là tích thứ $i$ sau khi ép kiểu hai đầu vào và nhân ở FP16 hoặc BF16. Với $P=\sum_i p_i$ là tổng chính xác của dãy tích này, $\hat s$ là kết quả Kahan và $u$ là đơn vị làm tròn, cận sai số cộng dồn khi làm tròn gần nhất, không tràn hay hụt số, có dạng
+Gọi $p_i$ là tích thứ $i$ sau khi ép kiểu hai đầu vào và nhân ở FP16 hoặc BF16. Với $P=\sum_i p_i$ là tổng chính xác của dãy tích này, $\hat s$ là kết quả Kahan và $u$ là đơn vị làm tròn, cận sai số cộng dồn khi làm tròn gần nhất, không tràn hay hụt số, có dạng:
 
 $$|\hat s-P|\leq \bigl(2u+O(Nu^2)\bigr)\sum_i|p_i|.$$
 <p align="center">
@@ -150,7 +150,7 @@ Với $O(Nu^2) = u \times \gamma_N = u \cdot \frac{Nu}{1 - Nu} = \frac{Nu^2}{1 -
 
 $$\bigl(2u+O(Nu^2)\bigr) \approx 2u + \frac{Nu^2}{1 - Nu} \quad (\text{khi } Nu \ll 1)$$
 
-Trong trường hợp xấu nhất bậc sai số tương đối là $O(u + N u^2)$ và trường hợp ngẫu nhiên 2 dấu là $O(u + \sqrt{N} u^2)$
+Trong trường hợp xấu nhất bậc sai số tương đối là $O(u + N u^2)$ và trường hợp ngẫu nhiên 2 dấu là $O(u + \sqrt{N} u^2)$.
 
 ## FP16
 
