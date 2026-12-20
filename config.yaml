@@ -1,4 +1,4 @@
-seed: 42
+seed: 61
 
 path:
   model_path: data/resnet18_fp32.pt
