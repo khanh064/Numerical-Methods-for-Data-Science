@@ -1,0 +1,181 @@
+"""Kiểm thử phần FP32Accumulator (twns)."""
+import numpy as np
+import pytest
+import torch
+
+from src.accumulators import (
+    exact_sum_of_products,
+    mixed_dot,
+    quantize_asymmetric_int8,
+    quantize_symmetric_int8,
+    ref_dot_fp64,
+)
+from src.metrics import (
+    abs_error,
+    confidence_interval_bootstrap,
+    confidence_interval_t,
+    rel_error,
+    split_dot_errors,
+)
+
+U_FP32 = 2.0 ** -24  # đơn vị làm tròn FP32
+
+
+# ---------- 1. Ví dụ tính tay ----------
+
+def test_tinh_tay_dot_123_456():
+    w = np.array([1.0, 2.0, 3.0], dtype=np.float32)
+    x = np.array([4.0, 5.0, 6.0], dtype=np.float32)
+    # 1*4 + 2*5 + 3*6 = 32, các số nguyên nhỏ nên FP16/BF16/FP32 đều đúng tuyệt đối
+    assert ref_dot_fp64(w, x) == 32.0
+    for dt in (torch.float16, torch.bfloat16, torch.float32):
+        assert mixed_dot(w, x, dt, torch.float32) == 32.0
+
+
+def test_tinh_tay_int8_dot_123_456():
+    w = np.array([1.0, 2.0, 3.0], dtype=np.float32)
+    x = np.array([4.0, 5.0, 6.0], dtype=np.float32)
+    # scale_w = 3/127, q_w = round([42.33, 84.67, 127]) = [42, 85, 127]
+    # scale_x = 6/127, q_x = round([84.67, 105.83, 127]) = [85, 106, 127]
+    # q_w . q_x = 3570 + 9010 + 16129 = 28709 ; kết quả = 28709 * 18 / 16129
+    expected = 28709 * 18 / 16129  # = 32.03931...
+    assert mixed_dot(w, x, torch.int8) == pytest.approx(expected, rel=1e-6)
+    assert exact_sum_of_products(w, x, torch.int8) == pytest.approx(expected, rel=1e-12)
+
+
+def test_tinh_tay_quantize_symmetric():
+    q, scale = quantize_symmetric_int8(np.array([-1.0, 0.5, 0.25, 1.0]))
+    # scale = 1/127 ; 0.5*127 = 63.5 -> 64 (làm tròn về số chẵn) ; 0.25*127 = 31.75 -> 32
+    assert scale == pytest.approx(1 / 127)
+    assert q.dtype == torch.int8
+    assert q.tolist() == [-127, 64, 32, 127]
+
+
+def test_tinh_tay_quantize_asymmetric():
+    q, scale, zp = quantize_asymmetric_int8(np.array([0.0, 1.0, 2.55]))
+    # lo = 0, hi = 2.55 -> scale = 0.01 ; zero_point = -128 ; q = [-128, -28, 127]
+    assert scale == pytest.approx(0.01)
+    assert zp == -128
+    assert q.tolist() == [-128, -28, 127]
+
+
+def test_tinh_tay_fp16_lam_tron_tich():
+    # FP16 có 10 bit định trị: 0.1 được lưu thành 1638/16384 = 0.0999755859375
+    w = np.array([0.1], dtype=np.float32)
+    x = np.array([1.0], dtype=np.float32)
+    assert exact_sum_of_products(w, x, torch.float16) == 0.0999755859375
+
+
+def test_fp32_accumulator_khong_nuot_so():
+    # 4096 số 1.0: cộng trên thanh ghi FP32 ra đúng 4096 (cộng thuần FP16 sẽ kẹt ở 2048)
+    ones = np.ones(4096, dtype=np.float32)
+    assert mixed_dot(ones, ones, torch.float16) == 4096.0
+    assert mixed_dot(ones, ones, torch.bfloat16) == 4096.0
+
+
+def test_fp16_tran_so_la_sai_so_cat_bien():
+    # 300 * 300 = 90000 > 65504 (số FP16 lớn nhất) -> inf ; BF16 có dải mũ như FP32 nên không tràn
+    w = np.array([300.0], dtype=np.float32)
+    assert np.isinf(mixed_dot(w, w, torch.float16))
+    assert np.isfinite(mixed_dot(w, w, torch.bfloat16))
+
+
+# ---------- 2. Tính chất luôn đúng ----------
+
+def test_naive_fp32_dung_tung_bit_voi_vong_lap_tuan_tu():
+    rng = np.random.default_rng(0)
+    w = rng.standard_normal(1000).astype(np.float32)
+    x = rng.standard_normal(1000).astype(np.float32)
+    s = np.float32(0.0)
+    for wi, xi in zip(w, x):
+        s = np.float32(s + np.float32(wi * xi))
+    assert mixed_dot(w, x, torch.float32, torch.float32) == float(s)
+
+
+@pytest.mark.parametrize("n", [64, 256, 1024, 4096, 16384])
+def test_sai_so_tich_luy_fp32_nam_trong_can_higham(n):
+    # |sai số tích luỹ| <= gamma_{N-1} * sum|p_i|, gamma_k = k*u/(1-k*u), u = 2^-24
+    rng = np.random.default_rng(n)
+    w = rng.standard_normal(n).astype(np.float32)
+    x = rng.standard_normal(n).astype(np.float32)
+    for dt in (torch.float16, torch.bfloat16):
+        p = (torch.as_tensor(w).to(dt) * torch.as_tensor(x).to(dt)).double().numpy()
+        k = n - 1
+        bound = k * U_FP32 / (1 - k * U_FP32) * np.abs(p).sum()
+        acc_err = abs(mixed_dot(w, x, dt) - exact_sum_of_products(w, x, dt))
+        assert acc_err <= bound
+
+
+def test_int8_tich_luy_chinh_xac_khi_tong_rieng_nho():
+    # tích số nguyên |q_w q_x| <= 16129, tổng riêng < 2^24 thì cộng FP32 không làm tròn
+    rng = np.random.default_rng(1)
+    w = rng.standard_normal(4096).astype(np.float32)
+    x = rng.standard_normal(4096).astype(np.float32)
+    assert mixed_dot(w, x, torch.int8) == pytest.approx(exact_sum_of_products(w, x, torch.int8), rel=1e-15)
+
+
+def test_quantize_sai_so_toi_da_nua_buoc():
+    rng = np.random.default_rng(2)
+    a = rng.standard_normal(10000)
+    q, scale = quantize_symmetric_int8(a)
+    assert int(q.abs().max()) <= 127
+    assert np.max(np.abs(a - q.double().numpy() * scale)) <= scale / 2 + 1e-12
+    qa, sa, zp = quantize_asymmetric_int8(a)
+    assert np.max(np.abs(a - (qa.double().numpy() - zp) * sa)) <= sa / 2 + 1e-12
+
+
+def test_ref_fp64_kiem_cheo_va_doi_xung():
+    rng = np.random.default_rng(3)
+    w = rng.standard_normal(16384).astype(np.float32)
+    x = rng.standard_normal(16384).astype(np.float32)
+    r = ref_dot_fp64(w, x)
+    assert r == ref_dot_fp64(x, w)
+    assert r == pytest.approx(float(np.dot(w.astype(np.float64), x.astype(np.float64))), rel=1e-12)
+    # FP32 đối chứng sai khác FP64 không quá cận gamma_N * sum|w_i x_i|
+    bound = 16384 * U_FP32 / (1 - 16384 * U_FP32) * np.abs(w.astype(np.float64) * x).sum()
+    assert abs(mixed_dot(w, x, torch.float32, torch.float32) - r) <= bound
+
+
+def test_rel_abs_error_tinh_tay():
+    assert abs_error(10.5, 10.0) == 0.5
+    assert rel_error(10.5, 10.0) == pytest.approx(0.05)
+    assert rel_error(1e-13, 0.0) == pytest.approx(0.1)  # ref = 0: chia cho eps = 1e-12
+    assert rel_error(float("inf"), 1.0) == float("inf")
+
+
+@pytest.mark.parametrize("dt", [torch.float16, torch.bfloat16, torch.int8])
+def test_tach_sai_so_cong_lai_bang_sai_so_tong(dt):
+    rng = np.random.default_rng(5)
+    w = rng.standard_normal(1024).astype(np.float32)
+    x = rng.standard_normal(1024).astype(np.float32)
+    parts = split_dot_errors(mixed_dot(w, x, dt), w, x, dt)
+    assert parts["sai_so_luong_tu_hoa_nhan"] + parts["sai_so_cong_don"] == pytest.approx(
+        parts["sai_so_tong"], rel=1e-9, abs=1e-15)
+    assert parts["so_tran_bien"] == 0
+    # FP32 accumulator: sai số cộng dồn nhỏ hơn sai số lượng tử hoá rất nhiều
+    assert abs(parts["sai_so_cong_don"]) < abs(parts["sai_so_luong_tu_hoa_nhan"])
+
+
+def test_dem_tran_bien_fp16():
+    w = np.array([300.0, 1.0, 70000.0], dtype=np.float32)
+    x = np.array([300.0, 1.0, 1.0], dtype=np.float32)
+    # 300*300 = 90000 > 65504 tràn ; 70000 tràn ngay khi ép về FP16 -> 2 phần tử
+    assert split_dot_errors(0.0, w, x, torch.float16)["so_tran_bien"] == 2
+    assert split_dot_errors(0.0, w, x, torch.bfloat16)["so_tran_bien"] == 0
+
+
+# ---------- 3. Khoảng tin cậy (kiểm hàm trong metrics.py) ----------
+
+def test_ci_t_student_tinh_tay():
+    # [1,2,3,4,5]: mean = 3, s = sqrt(2.5), t_{0.975,4} = 2.776445 -> nửa độ rộng = 1.96324
+    mean, lo, hi = confidence_interval_t([1, 2, 3, 4, 5])
+    assert mean == 3.0
+    assert (hi - lo) / 2 == pytest.approx(2.776445 * np.sqrt(2.5) / np.sqrt(5), rel=1e-5)
+
+
+def test_ci_bootstrap_cung_seed_cung_ket_qua_va_chua_uoc_luong():
+    vals = np.random.default_rng(4).standard_normal(10)
+    a = confidence_interval_bootstrap(vals, seed=61)
+    b = confidence_interval_bootstrap(vals, seed=61)
+    assert a == b
+    assert a[1] <= a[0] <= a[2]
