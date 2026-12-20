@@ -147,10 +147,10 @@ $$\operatorname{Var}\!\left(\sum_{k=1}^{h}\delta_{i,k}\right) = \sum_{k=1}^{h}\o
 - Dung lượng tệp tỉ lệ theo số byte mỗi phần tử, **không** đổi theo $N$ hay phương án tích luỹ; phương án tích luỹ chỉ đổi bộ nhớ đỉnh lúc tính. Với `naive`, bộ nhớ đỉnh phụ thêm là $O(N)$ (bản sao $w, x$ và mảng tích ở kiểu thấp) cộng $O(1)$ cho biến tích luỹ, nhỏ hơn dung lượng mô hình nhiều bậc.
 
 # Dự đoán thí nghiệm nghịch
-Dữ liệu mẫu: $w = [2048, 0.4, -2048, 0.4]$ lặp lại 256 lần, $x[i] = 1$ với mọi $i$. Tích vô hướng $<w, x>$ đúng bằng $240.8$.
+Dữ liệu mẫu: $w = [2048, 0.4, 0.4, -2048]$ lặp lại 256 lần, $x[i] = 1$ với mọi $i$. Tích vô hướng $<w, x>$ đúng bằng $204.8$.
 
-Lý do chọn bộ dữ liệu này: $2048 = 2^{11}$ nên sai số máy của $FP16$ ở mốc này là $1$, của $BF16$ là $8$ nên các phép cộng thực hiểu ở kiểu $FP16$ và $BF16$ đều sụp đổ.
+Lý do chọn bộ dữ liệu này: $2048 = 2^{11}$ nên nửa bước lưới của $FP16$ ở mốc này là $1$, của $BF16$ là $8$ nên các phép cộng thực hiểu ở kiểu $FP16$ và $BF16$ đều sụp đổ.
 ## Pairwise
-Tổng ra $0.0$ vì khi cộng hai phần tử kề nhau ở lượt đầu tiên, $2048$ được cộng với $0.4$, vì bước lưới ở mốc $2048$ của $FP16$ và $BF16$ đều lớn hơn hoặc bằng 1 nên xảy ra hiện tượng nuốt số, sai số tương đối là $100%$.
+Tổng ra $0.0$ vì khi cộng hai phần tử kề nhau ở lượt đầu tiên, $2048$ được cộng với $0.4$, vì bước lưới ở mốc $2048$ của $FP16$ và $BF16$ đều lớn hơn hoặc bằng 1 nên xảy ra hiện tượng nuốt số, sai số tương đối là $100\%$.
 
 # Dự đoán định lượng bất định (khoảng tin cậy đa hạt giống)
