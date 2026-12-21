@@ -14,6 +14,7 @@ from src.metrics import (
     abs_error,
     confidence_interval_bootstrap,
     confidence_interval_t,
+    measure_model_bytes,
     rel_error,
     split_dot_errors,
 )
@@ -149,19 +150,27 @@ def test_tach_sai_so_cong_lai_bang_sai_so_tong(dt):
     w = rng.standard_normal(1024).astype(np.float32)
     x = rng.standard_normal(1024).astype(np.float32)
     parts = split_dot_errors(mixed_dot(w, x, dt), w, x, dt)
-    assert parts["sai_so_luong_tu_hoa_nhan"] + parts["sai_so_cong_don"] == pytest.approx(
-        parts["sai_so_tong"], rel=1e-9, abs=1e-15)
-    assert parts["so_tran_bien"] == 0
+    assert parts["err_quant_mul"] + parts["err_accum"] == pytest.approx(
+        parts["err_total"], rel=1e-9, abs=1e-15)
+    assert parts["overflow_count"] == 0
+    assert parts["accum_overflow"] == 0.0
     # FP32 accumulator: sai số cộng dồn nhỏ hơn sai số lượng tử hoá rất nhiều
-    assert abs(parts["sai_so_cong_don"]) < abs(parts["sai_so_luong_tu_hoa_nhan"])
+    assert abs(parts["err_accum"]) < abs(parts["err_quant_mul"])
 
 
 def test_dem_tran_bien_fp16():
     w = np.array([300.0, 1.0, 70000.0], dtype=np.float32)
     x = np.array([300.0, 1.0, 1.0], dtype=np.float32)
-    # 300*300 = 90000 > 65504 tràn ; 70000 tràn ngay khi ép về FP16 -> 2 phần tử
-    assert split_dot_errors(0.0, w, x, torch.float16)["so_tran_bien"] == 2
-    assert split_dot_errors(0.0, w, x, torch.bfloat16)["so_tran_bien"] == 0
+    # 300*300 = 90000 > 65504 tràn ; 70000 tràn ngay khi ép về FP16 -> 2 tích inf
+    fp16 = split_dot_errors(0.0, w, x, torch.float16)
+    assert fp16["overflow_count"] == 2
+    assert np.isnan(fp16["err_quant_mul"]) and np.isnan(fp16["err_accum"])
+    assert split_dot_errors(0.0, w, x, torch.bfloat16)["overflow_count"] == 0
+
+
+def test_measure_model_bytes_int8_nho_hon_fp32():
+    sd = {"fc.weight": torch.randn(64, 64), "fc.bias": torch.randn(64)}
+    assert measure_model_bytes(sd, torch.int8) < measure_model_bytes(sd, torch.float32)
 
 
 # ---------- 3. Khoảng tin cậy (kiểm hàm trong metrics.py) ----------
