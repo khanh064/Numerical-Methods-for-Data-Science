@@ -1,6 +1,7 @@
 import math
 import os
 import tempfile
+import time
 from typing import Callable
 import numpy as np
 import torch
@@ -36,8 +37,11 @@ def _rounded_products_fp64(
 
 
 def abs_error(estimate: float, ref: float) -> float:
-    """Tính sai số tuyệt đối |estimate - ref|."""
-    return abs(float(estimate) - float(ref))
+    """Tính sai số tuyệt đối |estimate - ref|. Nếu estimate là inf/nan (tràn số) thì trả về inf."""
+    estimate, ref = float(estimate), float(ref)
+    if not math.isfinite(estimate):
+        return float("inf")
+    return abs(estimate - ref)
 
 
 def rel_error(estimate: float, ref: float, eps: float = 1e-12) -> float:
@@ -45,10 +49,7 @@ def rel_error(estimate: float, ref: float, eps: float = 1e-12) -> float:
 
     Mẫu số là max(|ref|, eps). Nếu estimate là inf/nan (tràn số FP16) thì trả về inf.
     """
-    estimate, ref = float(estimate), float(ref)
-    if not np.isfinite(estimate):
-        return float("inf")
-    return abs(estimate - ref) / max(abs(ref), eps)
+    return abs_error(estimate, ref) / max(abs(float(ref)), eps)
 
 
 def split_dot_errors(
@@ -115,7 +116,17 @@ def measure_time(
     **kwargs,
 ) -> tuple[float, float, list[float]]:
     """Đo thời gian chạy bằng time.perf_counter sau warmup lần chạy nháp; trả về (mean, std, times)."""
-    pass
+    # (viết tạm để có cột thoi_gian_s)
+    for _ in range(warmup):
+        fn(*args, **kwargs)
+    times = []
+    for _ in range(n_repeats):
+        t0 = time.perf_counter()
+        fn(*args, **kwargs)
+        times.append(time.perf_counter() - t0)
+    arr = np.asarray(times, dtype=float)
+    std = float(arr.std(ddof=1)) if arr.size > 1 else 0.0
+    return float(arr.mean()), std, times
 
 
 def measure_peak_memory(fn: Callable, *args, **kwargs) -> int:
