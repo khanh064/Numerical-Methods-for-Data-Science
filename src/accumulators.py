@@ -23,7 +23,11 @@ def exact_sum_of_products(
 
 def naive_sum(arr: np.ndarray | torch.Tensor, dtype: torch.dtype = torch.float16) -> float:
     """Cộng tuần tự từ trái sang phải hoàn toàn ở `dtype`."""
-    pass
+    values = torch.as_tensor(arr, dtype=dtype, device="cpu").reshape(-1)
+    total = values.new_zeros(())
+    for value in values:
+        total = total + value
+    return total.item()
 
 
 def naive_dot(
@@ -32,7 +36,11 @@ def naive_dot(
     dtype: torch.dtype = torch.float16,
 ) -> float:
     """Tích vô hướng w · x: nhân và cộng tuần tự ở cùng `dtype`."""
-    pass
+    weights = torch.as_tensor(w, dtype=dtype, device="cpu").reshape(-1)
+    inputs = torch.as_tensor(x, dtype=dtype, device="cpu").reshape(-1)
+    if weights.numel() != inputs.numel():
+        raise ValueError("naive_dot: w và x phải có cùng số phần tử")
+    return naive_sum(weights * inputs, dtype=dtype)
 
 def mixed_dot(
     w: np.ndarray | torch.Tensor,
