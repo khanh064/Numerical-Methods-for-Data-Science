@@ -5,6 +5,7 @@ from typing import Callable
 import numpy as np
 import torch
 import scipy
+import scipy.stats
 
 
 def _quantize_int8(arr: torch.Tensor) -> tuple[torch.Tensor, float]:
@@ -36,12 +37,18 @@ def _rounded_products_fp64(
 
 def abs_error(estimate: float, ref: float) -> float:
     """Tính sai số tuyệt đối |estimate - ref|."""
-    pass
+    return abs(float(estimate) - float(ref))
 
 
 def rel_error(estimate: float, ref: float, eps: float = 1e-12) -> float:
-    """Tính sai số tương đối |estimate - ref| / |ref| (tránh chia cho 0 khi ref ≈ 0)."""
-    pass
+    """Tính sai số tương đối |estimate - ref| / |ref| (tránh chia cho 0 khi ref ≈ 0).
+
+    Mẫu số là max(|ref|, eps). Nếu estimate là inf/nan (tràn số FP16) thì trả về inf.
+    """
+    estimate, ref = float(estimate), float(ref)
+    if not np.isfinite(estimate):
+        return float("inf")
+    return abs(estimate - ref) / max(abs(ref), eps)
 
 
 def split_dot_errors(
