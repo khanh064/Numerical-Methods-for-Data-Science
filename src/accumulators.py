@@ -1,17 +1,14 @@
-from functools import partial
 import math
+from functools import partial
 from typing import Callable
 import numpy as np
 import torch
+#twns viết:
+# Gồm: disable_tf32, _flat, ref_dot_fp64, quantize_symmetric_int8, quantize_asymmetric_int8,
+#      exact_sum_of_products, mixed_dot (mixed_fp16/bf16/int8_fp32 và đối chứng naive_fp32).
 
+INT8_QMAX = 127  # INT8 đối xứng dùng [-127, 127] (bỏ -128 để dải hai phía bằng nhau)
 
-#twns
-# Viết:
-# Hàm có sẵn:       ref_dot_fp64, quantize_symmetric_int8, exact_sum_of_products, mixed_dot
-# Hàm viết thêm:    disable_tf32, quantize_asymmetric_int8
-# Hàm phụ trợ:      _flat, _check_same_length, _int8_products
-
-INT8_QMAX = 127 #bỏ -128 để dải hai phía bằng nhau 
 
 def disable_tf32() -> None:
     """Tắt TF32 để mọi phép tính float32 đúng chuẩn IEEE-754 (24 bit định trị).
@@ -89,21 +86,32 @@ def quantize_asymmetric_int8(arr: np.ndarray | torch.Tensor) -> tuple[torch.Tens
     return q, float(scale), zero_point
 
 
-def _int8_products(wt: torch.Tensor, xt: torch.Tensor) -> tuple[torch.Tensor, float]:
-    """Lượng tử hoá đối xứng w, x rồi nhân số nguyên: trả về (q_w * q_x ở int32, scale_w * scale_x).
+def _int8_products(
+    wt: torch.Tensor, xt: torch.Tensor, int8_mode: str = "symmetric"
+) -> tuple[torch.Tensor, float]:
+    """Lượng tử hoá w, x sang INT8 rồi nhân số nguyên: trả về (tích nguyên ở int32, scale_w*scale_x).
 
-    |q_w * q_x| <= 127 * 127 = 16129 nên tích số nguyên CHÍNH XÁC trong int32.
+    - "symmetric" : tích q_w * q_x,  |q_w * q_x| <= 127 * 127 = 16129.
+    - "asymmetric": tích (q_w - z_w) * (q_x - z_x),  mỗi thừa số trong [-255, 255]
+      nên |tích| <= 255 * 255 = 65025.
+    Cả hai đều CHÍNH XÁC trong int32 và < 2^24 nên đổi sang FP32 không mất bit.
     """
-    qw, sw = quantize_symmetric_int8(wt)
-    qx, sx = quantize_symmetric_int8(xt)
-    prod_int = qw.to(torch.int32) * qx.to(torch.int32)
-    return prod_int, sw * sx
+    if int8_mode == "symmetric":
+        qw, sw = quantize_symmetric_int8(wt)
+        qx, sx = quantize_symmetric_int8(xt)
+        return qw.to(torch.int32) * qx.to(torch.int32), sw * sx
+    if int8_mode == "asymmetric":
+        qw, sw, zw = quantize_asymmetric_int8(wt)
+        qx, sx, zx = quantize_asymmetric_int8(xt)
+        return (qw.to(torch.int32) - zw) * (qx.to(torch.int32) - zx), sw * sx
+    raise ValueError(f"int8_mode phai la 'symmetric' hoac 'asymmetric', nhan {int8_mode!r}")
 
 
 def exact_sum_of_products(
     w: np.ndarray | torch.Tensor,
     x: np.ndarray | torch.Tensor,
     mul_dtype: torch.dtype,
+    int8_mode: str = "symmetric",
 ) -> float:
     """Nhân từng phần tử ở `mul_dtype` rồi cộng ở float64 để tách nguồn sai số.
 
@@ -113,13 +121,14 @@ def exact_sum_of_products(
         mixed_dot - exact_sum_of_products     = sai số TÍCH LUỸ (cộng dồn) thuần
     - float16/bfloat16/float32: ép w, x về `mul_dtype`, nhân trong `mul_dtype` (tích bị làm tròn
       về `mul_dtype`, có thể thành inf nếu vượt 65504 ở FP16), rồi đổi tích sang float64 (chính xác).
-    - int8: lượng tử hoá đối xứng w, x; tích số nguyên cộng chính xác ở int64; nhân scale_w*scale_x.
+    - int8: lượng tử hoá w, x (`int8_mode` = "symmetric" hoặc "asymmetric"); tích số nguyên
+      cộng chính xác ở int64; nhân scale_w*scale_x.
     """
     if mul_dtype == torch.int8:
         wt = _flat(w, torch.float32)
         xt = _flat(x, torch.float32)
         _check_same_length(wt, xt, "exact_sum_of_products")
-        prod_int, s = _int8_products(wt, xt)
+        prod_int, s = _int8_products(wt, xt, int8_mode)
         return float(int(prod_int.to(torch.int64).sum()) * s)
 
     if mul_dtype not in (torch.float16, torch.bfloat16, torch.float32, torch.float64):
@@ -141,7 +150,6 @@ def naive_sum(arr: np.ndarray | torch.Tensor, dtype: torch.dtype = torch.float16
     return total.item()
 
 
-
 def naive_dot(
     w: np.ndarray | torch.Tensor,
     x: np.ndarray | torch.Tensor,
@@ -159,12 +167,14 @@ def mixed_dot(
     x: np.ndarray | torch.Tensor,
     mul_dtype: torch.dtype = torch.float16,
     acc_dtype: torch.dtype = torch.float32,
+    int8_mode: str = "symmetric",
 ) -> float:
     """Tích vô hướng hỗn hợp: nhân ở `mul_dtype` (float16/bfloat16/int8), cộng dồn ở `acc_dtype`.
 
     Các bước:
       1. Ép w, x về `mul_dtype` và nhân từng phần tử (tích làm tròn về `mul_dtype`).
-         Với int8: lượng tử hoá đối xứng, tích số nguyên q_w*q_x (chính xác ở int32).
+         Với int8: lượng tử hoá đối xứng (`int8_mode="symmetric"`, tích q_w*q_x) hoặc bất đối
+         xứng (`int8_mode="asymmetric"`, tích (q_w-z_w)*(q_x-z_x)); tích nguyên chính xác ở int32.
       2. Đổi tích sang `acc_dtype` (FP16/BF16/int -> FP32 là chính xác, không mất bit).
       3. Cộng dồn TUẦN TỰ từ trái sang phải trong thanh ghi `acc_dtype`
          (`np.add.accumulate` cộng đúng thứ tự s_k = fl(s_{k-1} + p_k), không cộng theo cặp
@@ -182,7 +192,7 @@ def mixed_dot(
         wt = _flat(w, torch.float32)
         xt = _flat(x, torch.float32)
         _check_same_length(wt, xt, "mixed_dot")
-        prod_int, s = _int8_products(wt, xt)
+        prod_int, s = _int8_products(wt, xt, int8_mode)
         products = prod_int.numpy().astype(np_acc)
     elif mul_dtype in (torch.float16, torch.bfloat16, torch.float32):
         wt = _flat(w, mul_dtype)
@@ -260,6 +270,9 @@ _ACCUMULATORS = {
     "mixed_fp16_fp32": partial(mixed_dot, mul_dtype=torch.float16, acc_dtype=torch.float32),
     "mixed_bf16_fp32": partial(mixed_dot, mul_dtype=torch.bfloat16, acc_dtype=torch.float32),
     "mixed_int8_fp32": partial(mixed_dot, mul_dtype=torch.int8, acc_dtype=torch.float32),
+    "mixed_int8asym_fp32": partial(
+        mixed_dot, mul_dtype=torch.int8, acc_dtype=torch.float32, int8_mode="asymmetric"
+    ),
     "pairwise_fp16": partial(pairwise_dot, dtype=torch.float16),
     "pairwise_bf16": partial(pairwise_dot, dtype=torch.bfloat16),
     "kahan_fp16": partial(kahan_dot, dtype=torch.float16),

@@ -158,6 +158,17 @@ def test_tach_sai_so_cong_lai_bang_sai_so_tong(dt):
     assert abs(parts["err_accum"]) < abs(parts["err_quant_mul"])
 
 
+@pytest.mark.parametrize("dt", [torch.float16, torch.bfloat16, torch.float32, torch.int8])
+def test_kiem_cheo_split_dot_errors_cua_nhom_voi_exact_sum_of_products(dt):
+    # Hai đoạn code viết độc lập (metrics.split_dot_errors của nhóm, exact_sum_of_products của Tuấn)
+    # phải cho cùng "tổng chính xác của các tích đã làm tròn".
+    rng = np.random.default_rng(9)
+    w = rng.standard_normal(2048).astype(np.float32) * 0.05
+    x = rng.standard_normal(2048).astype(np.float32)
+    parts = split_dot_errors(0.0, w, x, dt)
+    assert parts["rounded_ref"] == pytest.approx(exact_sum_of_products(w, x, dt), rel=1e-12, abs=1e-15)
+
+
 def test_dem_tran_bien_fp16():
     w = np.array([300.0, 1.0, 70000.0], dtype=np.float32)
     x = np.array([300.0, 1.0, 1.0], dtype=np.float32)
@@ -171,6 +182,47 @@ def test_dem_tran_bien_fp16():
 def test_measure_model_bytes_int8_nho_hon_fp32():
     sd = {"fc.weight": torch.randn(64, 64), "fc.bias": torch.randn(64)}
     assert measure_model_bytes(sd, torch.int8) < measure_model_bytes(sd, torch.float32)
+
+
+def test_tinh_tay_int8_bat_doi_xung_dot():
+    # w = [0, 1, 2]: lo = 0, hi = 2, scale = 2/255, zp = -128, q = [-128, round(127.5)-128 = 0, 127]
+    #   -> w_hat = (q - zp) * scale = [0, 128*2/255, 2]
+    # x = [1, 1, 1]: scale = 1/255, zp = -128, q = 127 -> x_hat = 1 (chính xác)
+    w = np.array([0.0, 1.0, 2.0], dtype=np.float32)
+    x = np.ones(3, dtype=np.float32)
+    expected = (0 + 128 + 255) * (2 / 255) * (1 / 255) * 255
+    assert mixed_dot(w, x, torch.int8, int8_mode="asymmetric") == pytest.approx(expected, rel=1e-12)
+    assert exact_sum_of_products(w, x, torch.int8, int8_mode="asymmetric") == pytest.approx(expected, rel=1e-12)
+
+
+def test_int8_bat_doi_xung_tich_luy_fp32_chinh_xac_khi_tong_nho():
+    # |(q_w - z_w)(q_x - z_x)| <= 65025; với N = 256 tổng < 2^24 nên cộng FP32 không sai bit nào
+    rng = np.random.default_rng(2)
+    w = rng.standard_normal(256).astype(np.float32)
+    x = np.maximum(rng.standard_normal(256), 0).astype(np.float32)
+    assert mixed_dot(w, x, torch.int8, int8_mode="asymmetric") == pytest.approx(
+        exact_sum_of_products(w, x, torch.int8, int8_mode="asymmetric"), rel=1e-15)
+
+
+def test_thi_nghiem_fp32acc_chay_lai_giong_het():
+    # Chạy rút gọn trên state_dict giả (không cần tệp mô hình): 2 lần phải ra cùng mọi cột trừ thời gian.
+    from src.fp32_accumulator_exp import CSV_COLUMNS, run_fp32_accumulator
+
+    state = {"lop": torch.as_tensor(np.random.default_rng(0).standard_normal((8, 64)), dtype=torch.float32)}
+    cfg = {
+        "seed": 61,
+        "experiment": {"warmup": 0, "n_repeats": 1},
+        "uncertainty": {"seeds": [1, 2, 3], "confidence": 0.95, "n_bootstrap": 50},
+        "adversarial": {"length": 64, "big_value": 2048.0, "small_value": 0.4, "overflow_value": 300.0},
+        "fp32_accumulator": {"layer_name": "lop", "sizes": [64, 256],
+                             "methods": ["naive_fp32", "mixed_fp16_fp32", "mixed_int8asym_fp32"],
+                             "outlier_factor": 100.0, "int8_big_sum_length": 64},
+    }
+    a, _, _ = run_fp32_accumulator(cfg, state)
+    b, _, _ = run_fp32_accumulator(cfg, state)
+    assert list(a[0].keys()) == CSV_COLUMNS
+    drop = lambda rows: [{k: v for k, v in r.items() if k != "thoi_gian_s"} for r in rows]
+    assert drop(a) == drop(b)
 
 
 # ---------- 3. Khoảng tin cậy (kiểm hàm trong metrics.py) ----------

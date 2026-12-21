@@ -39,6 +39,7 @@ methods:
   - mixed_fp16_fp32
   - mixed_bf16_fp32
   - mixed_int8_fp32
+  - mixed_int8asym_fp32
   - naive_fp32
   - pairwise_fp16
   - pairwise_bf16
@@ -51,6 +52,7 @@ owners:
   mixed_fp16_fp32: "Nguyen Hoang Anh Tuan"
   mixed_bf16_fp32: "Nguyen Hoang Anh Tuan"
   mixed_int8_fp32: "Nguyen Hoang Anh Tuan"
+  mixed_int8asym_fp32: "Nguyen Hoang Anh Tuan"
   naive_fp32: "Nguyen Hoang Anh Tuan"
   pairwise_fp16: "Vuong Nhat Hao"
   pairwise_bf16: "Vuong Nhat Hao"
@@ -73,3 +75,23 @@ large_scale:
     - 200000
     - 500000
     - 1000000
+
+# Phần FP32Accumulator (Nguyen Hoang Anh Tuan): hệ quy chiếu FP32/FP64, tách sai số, CI đa seed
+fp32_accumulator:
+  layer_name: layer4.1.conv2.weight   # 1 hàng lọc = 512*3*3 = 4608 phần tử
+  sizes:
+    - 64
+    - 256
+    - 1024
+    - 4096
+    - 16384
+  methods:
+    - naive_fp32
+    - mixed_fp16_fp32
+    - mixed_bf16_fp32
+    - mixed_int8_fp32
+    - mixed_int8asym_fp32
+  outlier_factor: 100.0        # nghịch: một trọng số lớn gấp 100 lần max|w|
+  int8_big_sum_length: 16384   # nghịch: w = x = 1, tổng nguyên INT8 vượt 2^24
+  detail_csv: results/fp32acc_chi_tiet_seed.csv
+  ci_csv: results/fp32acc_khoang_tin_cay.csv
