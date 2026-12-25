@@ -53,6 +53,9 @@ def time_plot(rows: list[dict], out_path: Path | str) -> None:
         xs = np.array([p[0] for p in pairs], dtype = float)
         ys = np.array([p[1] for p in pairs], dtype = float)
 
+        if len(set(xs)) < 2:
+            ax.plot(xs, ys, marker="o", label=method)
+            continue
         log_xs, log_ys = np.log(xs), np.log(ys)
         slope, intercept = np.polyfit(log_xs, log_ys, 1)
 
@@ -80,7 +83,8 @@ def adversarial_plot(rows: list[dict], out_path: Path | str) -> None:
     colors = []
 
     for row in rows:
-        methods.append(str(row["phuong_an"]))
+        case = row["bai_toan"].split(":")[-1]
+        methods.append(f"{row['phuong_an']} ({case})")
         err = float(row["sai_so"])
         if np.isfinite(err):
             errs.append(max(err, 1e-16))
@@ -90,7 +94,7 @@ def adversarial_plot(rows: list[dict], out_path: Path | str) -> None:
             errs.append(1.0)
             colors.append("tab:red")
 
-    fig, ax = plt.subplots(figsize=(8, 5))
+    fig, ax = plt.subplots(figsize=(8, max(5, len(methods) * 0.32)))
     ax.barh(methods, errs, color=colors)
     ax.invert_yaxis()
     ax.set_xscale("log")
@@ -103,14 +107,15 @@ def adversarial_plot(rows: list[dict], out_path: Path | str) -> None:
     fig.savefig(out, dpi=150)
     plt.close(fig)
 
-def generate_all(results_dir: str | Path = "results") -> None:
+def generate_all(results_dir: str | Path = "results", *, csv_path: str | Path | None = None) -> None:
     """Doc ket_qua.csv va xuat hinh .png vao results_dir"""
     rdir = Path(results_dir)
-    csv_path = rdir / "ket_qua.csv"
+    csv_path = Path(csv_path) if csv_path is not None else rdir / "ket_qua.csv"
     with csv_path.open("r", encoding = "utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
 
-    normal = [r for r in rows if "adversarial" not in r["bai_toan"].lower()]
+    layers = [r for r in rows if r["bai_toan"].startswith("layer:")]
+    normal = layers or [r for r in rows if "adversarial" not in r["bai_toan"].lower()]
     large = [r for r in rows if "large" in r["bai_toan"].lower()]
     adv = [r for r in rows if "adversarial" in r["bai_toan"].lower()]
 

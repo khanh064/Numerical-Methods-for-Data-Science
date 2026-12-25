@@ -211,6 +211,8 @@ def run_fp32_accumulator(cfg: dict, state: dict) -> tuple[list[dict], list[dict]
 
     # ---------- 4. Thí nghiệm nghịch ----------
     adv = cfg["adversarial"]
+    if not adv.get("enabled", True):
+        return rows, details, cis
     L = int(adv["length"])
     scen = []
     w, x = generate_adversarial_pair(L, adv["big_value"], adv["small_value"])
