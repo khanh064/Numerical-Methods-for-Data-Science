@@ -182,7 +182,7 @@ Trong trường hợp xấu nhất bậc sai số tương đối là $O(u + N u^
 - **Khi $Nu < 1$ ($N < 2048$):** Bổ đề Higham được đảm bảo. Với hệ số sai số xấp xỉ $f(N, u) = 2u + \frac{Nu^2}{1 - Nu}$, giá trị lớn nhất trong miền này xấp xỉ:
   $$f_{\max} = 2u + \frac{2047 u^2}{1 - 2047 u} \approx 1.0005.$$
 - Trong phép tích vô hướng $\mathbf{w} \cdot \mathbf{x}$, nếu chia khối $N_{\text{block}} < 2048$ hoặc chạy trên dữ liệu ngẫu nhiên hai dấu với bậc sai số $O\bigl(u + \sqrt{N}u^2\bigr)$, sai số cộng dồn giữ ở mức phẳng và bị chặn dưới bởi sai số làm tròn bậc nhất cùng sai số lượng tử hóa đầu vào $O(u)$.
-- Thí nghiệm nghịch: Mẫu $[M, \delta, -M, -\delta]$, chọn $M = 2048$ (tại đây $\text{ulp}(2048) = 2.0$), chọn $\delta = 0.5$ ($\delta < \frac{1}{2}\text{ulp}(M)$). Biến bù $c$ giữ lại trọn vẹn $-0.5$ và triệt tiêu đúng với $-\delta$ ở cuối chu kỳ, giữ $\hat s = 0$ (sai số bằng $0$ trên mọi $N$).
+- Thí nghiệm nghịch: Mẫu $[M, \delta, -M, -\delta]$, chọn $M = 2048$ (tại đây $\text{ulp}(2048) = 2.0$), chọn $\delta = 0.5 (\delta \lt \frac{1}{2}\text{ulp}(M))$. Biến bù $c$ giữ lại trọn vẹn $-0.5$ và triệt tiêu đúng với $-\delta$ ở cuối chu kỳ, giữ $\hat s = 0$ (sai số bằng $0$ trên mọi $N$).
 ## BF16
 
 - **Khi $Nu < 1$ ($N < 256$):** Bổ đề Higham được đảm bảo. Với hệ số sai số xấp xỉ $f(N, u) = 2u + \frac{Nu^2}{1 - Nu}$, giá trị lớn nhất trong miền này xấp xỉ:
