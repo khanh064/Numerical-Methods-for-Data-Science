@@ -161,31 +161,91 @@ def kahan_sum(values):
 
 **Đại lượng sai số.**
 
-Gọi $p_i$ là tích thứ $i$ sau khi ép kiểu hai đầu vào và nhân ở FP16 hoặc BF16. Với $P=\sum_i p_i$ là tổng chính xác của dãy tích này, $\hat s$ là kết quả Kahan và $u$ là đơn vị làm tròn, cận sai số cộng dồn khi làm tròn gần nhất, không tràn hay hụt số, có dạng:
+Gọi $p_i$ là tích thứ $i$ sau khi ép kiểu hai đầu vào và nhân ở FP16 hoặc BF16, $P=\sum_{i=1}^{N}p_i$ là tổng chính xác của dãy tích này, $\hat{s}$ là kết quả Kahan và $u$ là đơn vị làm tròn.
 
-$$|\hat s-P|\leq \bigl(2u+O(Nu^2)\bigr)\sum_i|p_i|.$$
+Theo phân tích sai số của Hallman và Ipsen (2022), khi làm tròn gần nhất, không xảy ra tràn hay hụt số, cận sai số cộng dồn tuyệt đối có dạng:
+
+$$
+|\hat{s}-P|
+\leq \bigl(3u+O(Nu^2)\bigr)\sum_{i=1}^{N}|p_i|.
+$$
+
 <p align="center">
-  <sub><a href="https://nhigham.com/wp-content/uploads/2023/10/high93s.pdf#page=9">Higham, <em>The Accuracy of Floating Point Summation</em>, mục 3</a></sub>
+  <sub><a href="https://ipsen.math.ncsu.edu/ps/Summation.pdf">Hallman & Ipsen (2022), mục 4.2, công thức (4.7) và Remark 4.3</a></sub>
 </p>
 
-Với $O(Nu^2) = u \times \gamma_N = u \cdot \frac{Nu}{1 - Nu} = \frac{Nu^2}{1 - Nu}$
+Với $P\neq0$, cận sai số tương đối là:
 
-$$\bigl(2u+O(Nu^2)\bigr) \approx 2u + \frac{Nu^2}{1 - Nu} \quad (\text{khi } Nu \ll 1)$$
+$$
+\frac{|\hat{s}-P|}{|P|}
+\leq \bigl(3u+O(Nu^2)\bigr)\kappa_{\text{sum}},
+$$
 
-Trong trường hợp xấu nhất bậc sai số tương đối là $O(u + N u^2)$ và trường hợp ngẫu nhiên 2 dấu là $O(u + \sqrt{N} u^2)$.
+trong đó $\kappa_{\text{sum}}=\dfrac{\sum_i|p_i|}{|\sum_i p_i|}$ là số điều kiện của phép tính tổng.
+
+- **Trường hợp xấu nhất:** Hệ số sai số chuẩn hoá theo $\sum_i|p_i|$ có bậc $O(u+Nu^2)$. Khi $Nu\ll1$, thành phần bậc nhất $3u$ chiếm ưu thế.
+- **Trường hợp ngẫu nhiên hai dấu:** Giả sử sai số làm tròn có kỳ vọng có điều kiện bằng 0, theo phân tích xác suất, hệ số sai số chuẩn hoá có bậc $O(u+\sqrt{N}u^2)$ đến bậc hai với mức tin cậy cố định. Khi $\sqrt{N}u\ll1$, dự kiến sai số tăng rất chậm theo $N$.
 
 ## FP16
 
-- **Khi $Nu < 1$ ($N < 2048$):** Bổ đề Higham được đảm bảo. Với hệ số sai số xấp xỉ $f(N, u) = 2u + \frac{Nu^2}{1 - Nu}$, giá trị lớn nhất trong miền này xấp xỉ:
-  $$f_{\max} = 2u + \frac{2047 u^2}{1 - 2047 u} \approx 1.0005.$$
-- Trong phép tích vô hướng $\mathbf{w} \cdot \mathbf{x}$, nếu chia khối $N_{\text{block}} < 2048$ hoặc chạy trên dữ liệu ngẫu nhiên hai dấu với bậc sai số $O\bigl(u + \sqrt{N}u^2\bigr)$, sai số cộng dồn giữ ở mức phẳng và bị chặn dưới bởi sai số làm tròn bậc nhất cùng sai số lượng tử hóa đầu vào $O(u)$.
+- $u=2^{-11}\approx4.88\times10^{-4}$.
+- **Trường hợp xấu nhất:** Với hệ số sai số $3u+O(Nu^2)$, khi $N\ll2048$, thành phần bậc nhất $3u\approx1.46\times10^{-3}$ chiếm ưu thế. Khi $N$ tăng, ảnh hưởng của thành phần bậc hai trở nên đáng kể hơn.
+- **Trường hợp ngẫu nhiên hai dấu:** Với hệ số sai số $O(u+\sqrt{N}u^2)=O(u(1+\sqrt{N}u))$, khi $N$ tăng từ $512$ lên $4608$, giá trị $\sqrt{N}u$ chỉ tăng từ $0.011$ lên $0.033$. Do đó, dự đoán sai số cộng dồn chuẩn hoá gần như phẳng trong phạm vi này.
+- Ở quy mô lớn ($N=10^6$), $\sqrt{N}u\approx0.488$, thành phần bậc hai bắt đầu có ảnh hưởng đáng kể.
+
 ## BF16
 
-- **Khi $Nu < 1$ ($N < 256$):** Bổ đề Higham được đảm bảo. Với hệ số sai số xấp xỉ $f(N, u) = 2u + \frac{Nu^2}{1 - Nu}$, giá trị lớn nhất trong miền này xấp xỉ:
-  $$f_{\max} = 2u + \frac{255 u^2}{1 - 255 u} \approx 1.0039.$$
-- Dự kiến sai số thực nghiệm lớn hơn FP16 xấp xỉ $8$ lần trên dữ liệu thường, nhưng tránh được hiện tượng tràn số (`Inf`) khi các tích trung gian vượt ngưỡng $65{,}504$.
+- $u=2^{-8}\approx3.91\times10^{-3}$, lớn gấp $8$ lần FP16.
+- **Trường hợp xấu nhất:** Với hệ số sai số $3u+O(Nu^2)$, khi $N\ll256$, thành phần bậc nhất $3u\approx1.17\times10^{-2}$ chiếm ưu thế. Với các kích thước khảo sát $N\geq512$, không thể bỏ qua thành phần bậc hai chỉ dựa trên điều kiện $Nu\ll1$.
+- **Trường hợp ngẫu nhiên hai dấu:** Khi $N$ tăng từ $512$ lên $4608$, giá trị $\sqrt{N}u$ tăng từ $0.088$ lên $0.265$. Dự đoán sai số cộng dồn chuẩn hoá tăng chậm nhưng chịu ảnh hưởng của thành phần bậc hai rõ rệt hơn FP16.
+- Ở quy mô lớn ($N=10^6$), $\sqrt{N}u\approx3.91$, thành phần bậc hai có thể trở nên chiếm ưu thế, khiến hiệu quả bù sai số suy giảm.
+- Khi thành phần bậc nhất chiếm ưu thế, dự kiến sai số có độ lớn xấp xỉ $8$ lần FP16. Tuy nhiên, BF16 có lợi thế về dải biểu diễn, giúp tránh tràn số trong thí nghiệm có tích $300\times300=90000>65504$.
 
 # Dự đoán thứ hạng sai số và tách nguồn sai số
+
+## 1. Dự đoán thứ hạng sai số
+
+Xét dữ liệu ngẫu nhiên hai dấu, giả sử các sai số làm tròn gần độc lập, có kỳ vọng bằng 0, không xảy ra tràn số hay triệt tiêu nghiêm trọng. Với cùng kiểu dữ liệu FP16 hoặc BF16, dự đoán thứ hạng sai số cộng dồn từ thấp đến cao:
+
+$$
+\varepsilon_{\text{mixed}}
+\lesssim \varepsilon_{\text{kahan}}
+\lesssim \varepsilon_{\text{pairwise}}
+\lesssim \varepsilon_{\text{naive}}.
+$$
+
+| Thuật toán | Bậc sai số cộng dồn kỳ vọng |
+| :--- | :--- |
+| Mixed | $O(\sqrt{N}u_{32})$ |
+| Kahan | $O(u+\sqrt{N}u^2)$ |
+| Pairwise | $O(u\sqrt{\log_2 N})$ |
+| Naive | $O(\sqrt{N}u)$ |
+
+## 2. Dự đoán tách nguồn sai số
+
+Với cùng dữ liệu đầu vào, định dạng lưu trữ và cách thực hiện phép nhân, bốn thuật toán có chung sai số lượng tử hoá và phép nhân, chỉ khác nhau ở sai số cộng dồn.
+
+$$
+E_{\text{total}}=E_{\text{quant+mul}}+E_{\text{accum}}.
+$$
+
+Trong đó:
+- $E_{\text{quant+mul}}$: sai số do lượng tử hoá đầu vào và làm tròn phép nhân.
+- $E_{\text{accum}}$: sai số do làm tròn trong quá trình cộng dồn.
+
+| Thuật toán | Sai số lượng tử hoá và nhân | Sai số cộng dồn kỳ vọng |
+| :--- | :--- | :--- |
+| Mixed | $O(u)$ | $O(\sqrt{N}u_{32})$ |
+| Kahan | $O(u)$ | $O(u+\sqrt{N}u^2)$ |
+| Pairwise | $O(u)$ | $O(u\sqrt{\log_2 N})$ |
+| Naive | $O(u)$ | $O(\sqrt{N}u)$ |
+
+Dựa trên độ lớn của hai thành phần sai số, với $512\leq N\leq4608$, dự đoán:
+
+- **Mixed:** Do $\sqrt{N}u_{32}\ll u$, sai số lượng tử hoá và phép nhân chiếm ưu thế. Sai số cộng dồn dự kiến có độ lớn dưới $1\%$ sai số lượng tử hoá và phép nhân.
+- **Kahan:** Do $u+\sqrt{N}u^2=u(1+\sqrt{N}u)$ và $\sqrt{N}u<1$ trong phạm vi khảo sát, hai nguồn sai số có thể cùng bậc $O(u)$. Ảnh hưởng của thành phần bậc hai rõ rệt hơn ở BF16.
+- **Pairwise:** Do $\sqrt{\log_2 N}$ tăng chậm, ảnh hưởng của sai số cộng dồn dự kiến tăng nhẹ theo $N$, trong khi sai số lượng tử hoá và phép nhân vẫn đóng góp đáng kể.
+- **Naive:** Do $\sqrt{N}u\gg u$, sai số cộng dồn chiếm ưu thế và dự kiến đóng góp trên $95\%$ phương sai sai số tổng theo mô hình sai số độc lập.
 
 # Dự đoán độ phức tạp thời gian và độ dốc log-log
 - **Lý thuyết:** Tất cả các phương án cộng (`naive`, `mixed`, `pairwise`, `kahan`) đều có độ phức tạp thời gian là **$O(N)$**, do đó từ $T(N) \approx c \cdot N^p \implies \log T(N) \approx p \log N + \log c$, dự đoán **độ dốc hồi quy log–log $p \approx 1.0$**.
