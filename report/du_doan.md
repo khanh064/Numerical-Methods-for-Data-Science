@@ -60,14 +60,13 @@ $$\mathrm{Var}(\hat{s}_N - s_N) \approx \sum_{k=1}^{N} (0.41\,u)^2 \sigma_p^2 k 
 - Nuốt số: số hạng cỡ $\sigma_p$ bắt đầu bị nuốt khi $\sigma_p < \tfrac12\mathrm{ulp}(s_k) \approx u\,\sigma_p\sqrt{N}$, tức $N \gtrsim 4\times10^6$. Với $N \le 10^6$ ta có $u\sqrt{N} \le 0.49$ nên chỉ một phần số hạng nhỏ bị nuốt, **không kẹt hẳn**. Dự đoán ở quy mô lớn: $\varepsilon \approx 0.03$ ($N=5\times10^4$), $0.06$ ($2\times10^5$), $0.10$ ($5\times10^5$), và $0.1$ đến $0.3$ ở $N = 10^6$ (cao hơn công thức do nuốt số).
 - Độ dốc log–log của $\varepsilon$ theo $N$ trên 5 lớp: $\approx 0.5$ (nhiễu do mỗi lớp có $\sigma_p$ khác nhau); trên dải quy mô lớn cùng một lớp: $0.5$ đến $0.8$.
 - Ví dụ kinh điển: cộng 4096 số `1.0` thì `naive_fp16` kẹt ở `2048.0` (vì $2048+1=2049$ nằm đúng giữa hai số FP16 liền kề $2048$ và $2050$, làm tròn về chẵn thành $2048$).
-- Thí nghiệm nghịch, mẫu $[M, \delta, -M, -\delta]$ lặp lại với $M = 2048$ và $\delta = 0.4$ theo `config.yaml`: $\mathrm{ulp}(2048) = 2$ nên $2048 + 0.4$ làm tròn về $2048$ (số nhỏ bị nuốt hoàn toàn khi $\delta < 1$). Mỗi khối `[2048, 0.4, -2048, -0.4]` kết thúc ở $\approx -0.4$ rồi lặp lại y hệt, nên với tổng thật $= 0$, **sai số tuyệt đối $\approx 0.4$, không tăng theo số khối** và sai số tương đối không xác định. Nếu sửa mẫu để tổng thật khác $0$ (chỉ giữ số nhỏ dương sau khối), dự đoán `naive_fp16` mất $100\%$ phần đóng góp của số nhỏ.
 - Tràn biên: nếu một tích hoặc tổng riêng vượt $65504$ (ví dụ `overflow_value` $= 300$, $300 \times 300 = 90000$) thì kết quả là `inf` (hoặc `nan` nếu cộng $+\infty$ với $-\infty$). Đây là nguồn sai số cắt biên duy nhất của `naive_fp16`.
 
 ## BF16
 - $u = 2^{-8} \approx 3.91\times10^{-3}$ (lớn gấp $8$ lần FP16); khoảng giá trị bằng FP32 (tối đa $\approx 3.4\times10^{38}$) nên **không tràn** ở các thí nghiệm này.
 - Dự đoán $\varepsilon \approx 0.29\,u\sqrt{N}$: $N=512$: $2.6\times10^{-2}$; $576$: $2.7\times10^{-2}$; $1152$: $3.8\times10^{-2}$; $2304$: $5.4\times10^{-2}$; $4608$: $7.7\times10^{-2}$ (khoảng $3\%$ đến $8\%$). Tỉ số BF16 / FP16 $\approx 8$ (khoảng $6$ đến $10$) ở $N \le 4608$.
 - Nuốt số xuất hiện sớm hơn: $u\sqrt{N} \approx 1$ ở $N \approx 6.5\times10^4$. Ở quy mô lớn dự đoán $\varepsilon$ tăng rồi **bão hoà** quanh bậc $1$: $\approx 0.25$ ($5\times10^4$), $0.5$ ($2\times10^5$), và $\ge 0.5$ ở $N = 10^6$ (không còn chữ số đáng tin; tỉ số BF16 / FP16 giảm xuống dưới $8$). Độ dốc log–log trên dải quy mô lớn thấp hơn FP16, $\le 0.4$.
-- Thí nghiệm nghịch: $\mathrm{ulp}(2048) = 16$ nên số nhỏ ($\delta < 8$) bị nuốt; kết quả cho tổng thật $= 0$ cũng là sai số tuyệt đối $\approx 0.4$, không đổi theo số khối (cùng bản chất FP16 nhưng ngưỡng nuốt cao hơn nhiều). Ngoài ra `overflow_value` $= 300$ **không** tràn ở BF16: kết quả hữu hạn, sai số tương đối cỡ $u$.
+
 
 ## FP32 (đối chứng)
 - $u = 2^{-24} \approx 5.96\times10^{-8}$. Dữ liệu đầu vào đã là float32 nên không có sai số ép kiểu đầu vào; chỉ còn làm tròn tích và cộng dồn.
@@ -91,13 +90,11 @@ $$\mathrm{Var}(\hat{s}_N - s_N) \approx \sum_{k=1}^{N} (0.41\,u)^2 \sigma_p^2 k 
 - Tỉ lệ cộng dồn / lượng tử hoá $\approx 0.29\,u_{32}\sqrt{N} / (0.71\,u_{16}) \approx 10^{-3}$ ở $N = 4608$: sai số cộng dồn chiếm dưới $1\%$ sai số tổng. Ở $N = 10^6$ vẫn dưới $10\%$.
 - So với `naive_fp16` ở $N = 4608$ ($\approx 9.6\times10^{-3}$): `mixed_fp16_fp32` tốt hơn khoảng $25$ lần (khoảng $10$ đến $60$), khoảng cách tăng theo $\sqrt{N}$. Không nuốt số: 4096 số `1.0` cộng ra đúng `4096.0`.
 - Cắt biên: dữ liệu thường không tràn. Với `overflow_value` $= 300$: $300 \times 300 = 90000 > 65504$ nên tích FP16 thành `inf` ngay ở phép nhân, kết quả `inf` dù thanh ghi là FP32. FP32 accumulator **không** cứu được tràn ở phép nhân.
-- Thí nghiệm nghịch $[2048, 0.4, 0.4, -2048]$ lặp 256 lần, $x = 1$: $2048$ đúng tuyệt đối ở FP16, còn $0.4$ được lưu thành $0.39990234375$ (sai $9.8\times10^{-5}$). Mọi tổng riêng là bội của $2^{-12}$ và nhỏ hơn $4096$ nên FP32 cộng **chính xác**: kết quả $= 512 \times 0.39990234375 = 204.75$, sai số tương đối $\approx 2.4\times10^{-4}$, **100% là sai số lượng tử hoá**, sai số cộng dồn $= 0$.
  
 ## BF16–FP32
 - $u = 2^{-8}$: dự đoán $\varepsilon \approx 0.71u \approx 2.8\times10^{-3}$ (khoảng $1\times10^{-3}$ đến $6\times10^{-3}$), phẳng theo $N$. Tỉ số BF16 / FP16 $\approx 8$ (khoảng $5$ đến $11$), vì sai số do số bit định trị quyết định ($11$ so với $8$ bit, $2^3 = 8$).
 - Sai số cộng dồn giống FP16–FP32 (cùng thanh ghi FP32), nên phần cộng dồn chỉ chiếm khoảng $10^{-4}$ sai số tổng.
 - Không tràn với `overflow_value` $= 300$ (BF16 có 8 bit mũ như FP32): kết quả hữu hạn, sai số tương đối cỡ $u$.
-- Thí nghiệm nghịch: $0.4$ được lưu thành $0.400390625$; kết quả $= 512 \times 0.400390625 = 205.0$ (cộng FP32 chính xác), sai số tương đối $\approx 9.8\times10^{-4}$, toàn bộ là sai số lượng tử hoá.
  
 ## INT8–FP32
 - Công thức: $\text{scale} = \max|a| / 127$, $q = \mathrm{round}(a / \text{scale}) \in [-127, 127]$, zero-point $= 0$. Sai số mỗi phần tử đều trong $\pm\text{scale}/2$, độ lệch chuẩn $\text{scale}/\sqrt{12}$; không cắt biên (scale lấy theo max).
@@ -182,13 +179,11 @@ Trong trường hợp xấu nhất bậc sai số tương đối là $O(u + N u^
 - **Khi $Nu < 1$ ($N < 2048$):** Bổ đề Higham được đảm bảo. Với hệ số sai số xấp xỉ $f(N, u) = 2u + \frac{Nu^2}{1 - Nu}$, giá trị lớn nhất trong miền này xấp xỉ:
   $$f_{\max} = 2u + \frac{2047 u^2}{1 - 2047 u} \approx 1.0005.$$
 - Trong phép tích vô hướng $\mathbf{w} \cdot \mathbf{x}$, nếu chia khối $N_{\text{block}} < 2048$ hoặc chạy trên dữ liệu ngẫu nhiên hai dấu với bậc sai số $O\bigl(u + \sqrt{N}u^2\bigr)$, sai số cộng dồn giữ ở mức phẳng và bị chặn dưới bởi sai số làm tròn bậc nhất cùng sai số lượng tử hóa đầu vào $O(u)$.
-- Thí nghiệm nghịch: Mẫu $[M, \delta, -M, -\delta]$, chọn $M = 2048$ (tại đây $\text{ulp}(2048) = 2.0$), chọn $\delta = 0.5 (\delta \lt \frac{1}{2}\text{ulp}(M))$. Biến bù $c$ giữ lại trọn vẹn $-0.5$ và triệt tiêu đúng với $-\delta$ ở cuối chu kỳ, giữ $\hat s = 0$ (sai số bằng $0$ trên mọi $N$).
 ## BF16
 
 - **Khi $Nu < 1$ ($N < 256$):** Bổ đề Higham được đảm bảo. Với hệ số sai số xấp xỉ $f(N, u) = 2u + \frac{Nu^2}{1 - Nu}$, giá trị lớn nhất trong miền này xấp xỉ:
   $$f_{\max} = 2u + \frac{255 u^2}{1 - 255 u} \approx 1.0039.$$
 - Dự kiến sai số thực nghiệm lớn hơn FP16 xấp xỉ $8$ lần trên dữ liệu thường, nhưng tránh được hiện tượng tràn số (`Inf`) khi các tích trung gian vượt ngưỡng $65{,}504$.
-- Thí nghiệm nghịch: Mẫu $[M, \delta, -M, -\delta]$, chọn tham số $M = 256$ (tại đây $\text{ulp}(256) = 2.0$), $\text{ulp}(10^5) = 512$, chọn $\delta = 0.5$ (với $M=256$). Biến bù $c$ bắt trọn phần lẻ bị rơi rớt và khử sạch với $-\delta$, duy trì $\hat s = 0$ ngay cả khi $M$ vượt ngưỡng $65{,}504$ của FP16.
 
 # Dự đoán thứ hạng sai số và tách nguồn sai số
 
@@ -213,7 +208,18 @@ Trong trường hợp xấu nhất bậc sai số tương đối là $O(u + N u^
 Dữ liệu mẫu: $w = [2048, 0.4, 0.4, -2048]$ lặp lại 256 lần, $x[i] = 1$ với mọi $i$. Tích vô hướng $<w, x>$ đúng bằng $204.8$.
 
 Lý do chọn bộ dữ liệu này: $2048 = 2^{11}$ nên nửa bước lưới của $FP16$ ở mốc này là $1$, của $BF16$ là $8$ nên các phép cộng thực hiểu ở kiểu $FP16$ và $BF16$ đều sụp đổ.
+## Naive 
+
+- **FP16:** $\mathrm{ulp}(2048) = 2$ nên $2048 + 0.4$ làm tròn về $2048$ (số nhỏ bị nuốt hoàn toàn khi $\delta < 1$). Mỗi khối `[2048, 0.4, -2048, -0.4]` kết thúc ở $\approx -0.4$ rồi lặp lại y hệt, nên với tổng thật $= 0$, **sai số tuyệt đối $\approx 0.4$, không tăng theo số khối** và sai số tương đối không xác định. Nếu sửa mẫu để tổng thật khác $0$ (chỉ giữ số nhỏ dương sau khối), dự đoán `naive_fp16` mất $100\%$ phần đóng góp của số nhỏ.
+- **BF16:** $\mathrm{ulp}(2048) = 16$ nên số nhỏ ($\delta < 8$) bị nuốt; kết quả cho tổng thật $= 0$ cũng là sai số tuyệt đối $\approx 0.4$, không đổi theo số khối (cùng bản chất FP16 nhưng ngưỡng nuốt cao hơn nhiều). Ngoài ra `overflow_value` $= 300$ **không** tràn ở BF16: kết quả hữu hạn, sai số tương đối cỡ $u$.
+
+## Chế độ hỗn hợp (mixed)
+
+- **FP16–FP32:** $2048$ đúng tuyệt đối ở FP16, còn $0.4$ được lưu thành $0.39990234375$ (sai $9.8\times10^{-5}$). Mọi tổng riêng là bội của $2^{-12}$ và nhỏ hơn $4096$ nên FP32 cộng **chính xác**: kết quả $= 512 \times 0.39990234375 = 204.75$, sai số tương đối $\approx 2.4\times10^{-4}$, **100% là sai số lượng tử hoá**, sai số cộng dồn $= 0$.
+- **BF16–FP32:**  $0.4$ được lưu thành $0.400390625$; kết quả $= 512 \times 0.400390625 = 205.0$ (cộng FP32 chính xác), sai số tương đối $\approx 9.8\times10^{-4}$, toàn bộ là sai số lượng tử hoá.
+ 
 ## Pairwise
+
 Tổng ra $0.0$ vì khi cộng hai phần tử kề nhau ở lượt đầu tiên, $2048$ được cộng với $0.4$, vì bước lưới ở mốc $2048$ của $FP16$ và $BF16$ đều lớn hơn hoặc bằng 1 nên xảy ra hiện tượng nuốt số, sai số tương đối là $100\%$.
 
 ## Kahan
