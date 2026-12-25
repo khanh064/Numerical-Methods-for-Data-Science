@@ -7,6 +7,7 @@ import numpy as np
 import torch
 import scipy
 import scipy.stats
+import tracemalloc
 
 
 def _quantize_int8(arr: torch.Tensor) -> tuple[torch.Tensor, float]:
@@ -131,7 +132,13 @@ def measure_time(
 
 def measure_peak_memory(fn: Callable, *args, **kwargs) -> int:
     """Đo bộ nhớ đỉnh (byte) của một lần gọi `fn` bằng tracemalloc."""
-    pass
+    tracemalloc.start()
+    try:
+        fn(*args, **kwargs)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    return int(peak)
 
 
 def measure_model_bytes(state_dict: dict, dtype: torch.dtype) -> int:
@@ -170,8 +177,15 @@ def fit_log_log_slope(
     values: list[float] | np.ndarray,
 ) -> tuple[float, float, float]:
     """Hồi quy tuyến tính log(values) theo log(sizes); trả về (slope, intercept, r_squared)."""
-    pass
+    log_x = np.log(np.asarray(sizes, dtype=float))
+    log_y = np.log(np.asarray(values, dtype=float))
+    slope, intercept = np.polyfit(log_x, log_y, 1)
+    line = slope * log_x + intercept
 
+    ss_res = np.sum((log_y - line) ** 2)
+    ss_tot = np.sum((log_y - log_y.mean()) ** 2)
+    r_sqr = 1 - ss_res / ss_tot if ss_tot > 0.0 else 1.0
+    return float(slope), float(intercept), float(r_sqr)
 
 def confidence_interval_t(
     samples: list[float] | np.ndarray,
