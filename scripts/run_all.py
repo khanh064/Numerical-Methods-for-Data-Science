@@ -20,7 +20,7 @@ from src.plotting import generate_all
 
 
 def benchmark_case(cfg, name, w, x, timing, model_bytes):
-    """Đo cùng một cặp đầu vào cho mọi phương án và tách sai số có dấu."""
+    """So sánh các phương án trong cfg trên cùng cặp vector w, x của ca name."""
     ref = ref_dot_fp64(w, x)
     rows, details = [], []
     for method in cfg["methods"]:
@@ -53,6 +53,7 @@ def benchmark_case(cfg, name, w, x, timing, model_bytes):
 
 
 def layer_intervals(cfg, state, layer):
+    """Ước lượng khoảng tin cậy cho sai số tương đối trung bình của từng phương án."""
     unc = cfg["uncertainty"]
     samples = {method: [] for method in cfg["methods"]}
     for seed in unc["seeds"]:
@@ -72,6 +73,7 @@ def layer_intervals(cfg, state, layer):
 
 
 def summarize_slopes(rows, methods):
+    """Tính độ dốc log–log của sai số và thời gian theo kích thước vector."""
     slopes = []
     for method in methods:
         for metric in ("sai_so", "thoi_gian_s"):
@@ -86,6 +88,7 @@ def summarize_slopes(rows, methods):
 
 
 def run_layer_experiments(cfg, state, model_bytes):
+    """Đo một hàng trọng số trên mỗi lớp trong cfg["layers"]."""
     rows, details, intervals = [], [], []
     experiment = cfg["experiment"]
     for layer in cfg["layers"]:
@@ -98,6 +101,7 @@ def run_layer_experiments(cfg, state, model_bytes):
 
 
 def run_large_scale(cfg, state, model_bytes):
+    """Khảo sát ảnh hưởng của độ dài vector trên cùng một lớp trọng số."""
     large = cfg["large_scale"]
     rows, details = [], []
     for size in large["sizes"]:
@@ -110,6 +114,7 @@ def run_large_scale(cfg, state, model_bytes):
 
 
 def run_adversarial(cfg, model_bytes):
+    """Đo hai trường hợp nuốt số khi cộng và tràn FP16 khi nhân."""
     rows, details = [], []
     adv = cfg["adversarial"]
     if adv["enabled"]:
@@ -123,6 +128,7 @@ def run_adversarial(cfg, model_bytes):
 
 
 def write_outputs(cfg, rows, details, intervals, slopes, fp_details, fp_ci):
+    """Ghi các bảng CSV rồi vẽ biểu đồ từ bảng chính vừa ghi."""
     paths = cfg["path"]
     result_dir = Path(paths["results_dir"])
     tables = [
@@ -140,7 +146,7 @@ def write_outputs(cfg, rows, details, intervals, slopes, fp_details, fp_ci):
 
 
 def run_all(cfg):
-    """Chạy thí nghiệm cục bộ, ghi các bảng và hình, trả về các dòng của bảng chính."""
+    """Chạy toàn bộ thí nghiệm từ cấu hình cfg đã đọc từ YAML."""
     paths = cfg["path"]
     hash_path = Path(paths["hash_path"])
     if not hash_path.is_file():
