@@ -23,16 +23,18 @@
 ## 2. Hoàn thiện `report/du_doan.md` (Chốt TRƯỚC khi chạy số liệu)
 - [x] `naive` (`FP16`, `BF16`, `FP32`) + dung lượng lưu trữ & bộ nhớ (Bách).
 - [x] `pairwise` (`FP16`, `BF16`) + độ phức tạp thời gian & độ dốc log–log + thí nghiệm nghịch của `pairwise` (Hào).
-- [ ] Bổ sung phần dự đoán còn trống: `mixed` (`FP16–FP32`, `BF16–FP32`, `INT8–FP32`), `kahan` (`FP16`, `BF16`), thứ hạng sai số & tách nguồn, định lượng bất định.
+- [x] `mixed` (`FP16–FP32`, `BF16–FP32`, `INT8–FP32`) + tách nguồn sai số & độ dốc log–log + thí nghiệm nghịch (Tuấn).
+- [x] `kahan` (`FP16`, `BF16`) + cận sai số lý thuyết & điều kiện áp dụng + thí nghiệm nghịch (Khánh).
+- [ ] Bổ sung phần dự đoán còn trống: thứ hạng sai số & tách nguồn.
 
 ---
 
 ## 3. Hoàn thiện mã nguồn `src/`
-- [ ] `src/accumulators.py`:
-  - [ ] **LowPrecisionSequential (Bách):** `naive_sum`, `naive_dot`.
-  - [ ] **FP32Accumulator (Tuấn):** `ref_dot_fp64`, `quantize_symmetric_int8`, `exact_sum_of_products`, `mixed_dot`.
+- [x] `src/accumulators.py`:
+  - [x] **LowPrecisionSequential (Bách):** `naive_sum`, `naive_dot`.
+  - [x] **FP32Accumulator (Tuấn):** `ref_dot_fp64`, `quantize_symmetric_int8`, `exact_sum_of_products`, `mixed_dot`.
 - [ ] `src/metrics.py`:
-  - [ ] `abs_error`, `rel_error`, `split_dot_errors`.
+  - [x] `abs_error`, `rel_error`, `split_dot_errors`.
   - [ ] `measure_time`, `measure_peak_memory`, `measure_model_bytes`.
   - [ ] `fit_log_log_slope`.
 
