@@ -216,6 +216,12 @@ Lý do chọn bộ dữ liệu này: $2048 = 2^{11}$ nên nửa bước lưới 
 ## Pairwise
 Tổng ra $0.0$ vì khi cộng hai phần tử kề nhau ở lượt đầu tiên, $2048$ được cộng với $0.4$, vì bước lưới ở mốc $2048$ của $FP16$ và $BF16$ đều lớn hơn hoặc bằng 1 nên xảy ra hiện tượng nuốt số, sai số tương đối là $100\%$.
 
+## Kahan
+
+- **FP16:** Biến bù tích lũy được $c \approx -0.8$, nhưng phép hiệu chỉnh $fl(-2048 + 0.8) = -2047$ làm tổng tăng $1$ thay vì $0.8$. Tại chu kỳ thứ 4, $fl(3 + 2048) = 2052$ gây sai số $+1$ không được ghi nhận do $c = fl(fl(2049)-2048)=0$. Tổng từ đó tăng theo quy luật $1,1,2$ lặp lại. Dự đoán kết quả là $341.0$, sai số tương đối $66.50\%$.
+
+- **BF16:** Biến bù đạt $c \approx -0.8$, nhưng do bước lưới lớn, $fl(-2048 + 0.8) = -2048$ làm mất toàn bộ phần bù. Dự đoán kết quả là $0.0$, sai số tương đối $100\%$.
+
 # Dự đoán định lượng bất định (khoảng tin cậy đa hạt giống)
 - Mỗi hạt giống cho một vector $x$ khác; $w$ cố định. Vì $|s|$ ngẫu nhiên nên sai số tương đối từng hạt giống lệch nhau tới khoảng $3$ lần, phân phối lệch phải.
 - Dự đoán với 10 hạt giống: hệ số biến thiên (độ lệch chuẩn / trung bình) của sai số tương đối khoảng $0.6$ đến $1.0$, nên khoảng tin cậy t-Student 95% có nửa độ rộng $= 2.262 \cdot CV/\sqrt{10} \approx 40\%$ đến $70\%$ giá trị trung bình, cận dưới có thể gần $0$. Bootstrap phân vị (trên trung bình) hẹp hơn khoảng $15\%$ đến $25\%$ (vì dùng phân vị mẫu thay cho $t_{0.975,9} = 2.262$ và không hiệu chỉnh $n-1$), và không bao giờ âm.
