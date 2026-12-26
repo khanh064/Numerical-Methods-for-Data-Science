@@ -95,6 +95,7 @@ Nhom06_DoAn.ipynb
 - `PyYAML`: `6.0.5` — đọc toàn bộ tham số và hạt giống từ `config.yaml`
 - `matplotlib`: `3.11.2` — xuất toàn bộ biểu đồ `.png` vào `results/`
 - `pytest`: `9.2.0` — chạy bộ kiểm thử tự động
+- `ipykernel`: `7.4.0` — chạy sổ tay Jupyter `Nhom06_DoAn.ipynb` (kèm `IPython.display`)
 
 ## Kết quả chính
 
