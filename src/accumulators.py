@@ -177,15 +177,14 @@ def mixed_dot(
          xứng (`int8_mode="asymmetric"`, tích (q_w-z_w)*(q_x-z_x)); tích nguyên chính xác ở int32.
       2. Đổi tích sang `acc_dtype` (FP16/BF16/int -> FP32 là chính xác, không mất bit).
       3. Cộng dồn TUẦN TỰ từ trái sang phải trong thanh ghi `acc_dtype`
-         (`np.add.accumulate` cộng đúng thứ tự s_k = fl(s_{k-1} + p_k), không cộng theo cặp
-         như `np.sum`, không đổi sang float64 như `torch.cumsum` trên CPU).
+         bằng vòng lặp Python (`naive_sum`) để cùng điều kiện backend PyTorch CPU
+         với `naive_dot`, `pairwise_dot` và `kahan_dot`.
       4. Với int8: nhân tổng với scale_w * scale_x (một lần, ở float64).
     Gọi mixed_dot(w, x, torch.float32, torch.float32) là nhân và cộng tuần tự hoàn toàn ở
     IEEE-754 FP32 (TF32 tắt): dùng để kiểm chứng chéo phương án `naive_fp32`.
     """
     disable_tf32()
-    np_acc = {torch.float32: np.float32, torch.float64: np.float64}.get(acc_dtype)
-    if np_acc is None:
+    if acc_dtype not in (torch.float32, torch.float64):
         raise ValueError(f"mixed_dot: acc_dtype chi ho tro float32/float64, nhan {acc_dtype}")
 
     if mul_dtype == torch.int8:
@@ -193,20 +192,19 @@ def mixed_dot(
         xt = _flat(x, torch.float32)
         _check_same_length(wt, xt, "mixed_dot")
         prod_int, s = _int8_products(wt, xt, int8_mode)
-        products = prod_int.numpy().astype(np_acc)
+        products = prod_int.to(acc_dtype)
     elif mul_dtype in (torch.float16, torch.bfloat16, torch.float32):
         wt = _flat(w, mul_dtype)
         xt = _flat(x, mul_dtype)
         _check_same_length(wt, xt, "mixed_dot")
-        products = (wt * xt).to(acc_dtype).numpy()
+        products = (wt * xt).to(acc_dtype)
         s = 1.0
     else:
         raise ValueError(f"mixed_dot: khong ho tro mul_dtype={mul_dtype}")
 
-    if products.size == 0:
+    if products.numel() == 0:
         return 0.0
-    acc = np.add.accumulate(products, dtype=np_acc)[-1]
-    return float(acc) * s
+    return naive_sum(products, dtype=acc_dtype) * s
 
 def pairwise_sum(arr: np.ndarray | torch.Tensor, dtype: torch.dtype = torch.float16,
     ) -> float:
